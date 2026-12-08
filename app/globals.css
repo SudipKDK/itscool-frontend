@@ -1,0 +1,291 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * itscool design tokens: "the school register". Quiet warm-stone paper and ink; the school's own colour
+ * is the one accent. Use only these (via the Tailwind names in @theme below); no one-off values.
+ *
+ * Colour   canvas < surface < muted < subtle (surfaces), border/border-strong, foreground > secondary > muted-foreground (text),
+ *          primary (the school's accent, overridden at runtime by lib/theme.ts with AA-safe shades), status colours with -soft tints.
+ *          Attendance: present = ink (foreground), absent = danger, late = warning, excused = info.
+ *          Every text colour here reaches 4.5:1 on canvas, surface, muted and its own -soft tint (lib/theme.test.ts reads this file).
+ * Charts   chart-1 is the accent (the series that matters), chart-2 a neutral ink step for whatever it is compared with.
+ * Type     Instrument Sans for the interface, Geist Mono for figures that are read as codes (roll and receipt numbers, money).
+ *          2xs 11 · xs 12 · sm 14 (body) · base 16 · lg 18 · xl 20 · 2xl 24 · 3xl 30 · 4xl 36. Weights 400/500, 600 rarely.
+ * Space    Tailwind 4px scale. Table rows: h-10 comfortable, h-8 compact. Nav rows h-8.
+ * Radius   xs 2 · sm 4 (tags, register cells) · md 8 (inputs, buttons, rows) · lg 12 (cards, menus) · xl 16 (dialogs, panels) · full (avatars).
+ * Shadow   2xs/xs (resting controls) · sm (hover lift) · lg (menus, popovers, dialogs). Hairlines do the rest.
+ * Motion   duration-100 press · duration-150 hover/fade · duration-250 drawer/dialog · ease-out (--ease-out). Off under reduced motion.
+ */
+
+:root {
+  --bg-canvas: #f7f6f3;
+  --bg-surface: #ffffff;
+  --bg-muted: #f2f1ed;
+  --bg-subtle: #e6e4df;
+  --border: #e4e1dc;
+  --border-strong: #cfcbc4;
+
+  --text-primary: #1c1917;
+  --text-secondary: #57534e;
+  --text-muted: #6b6560;
+
+  --primary: #0e716a;
+  --primary-hover: #0c605a;
+  --primary-soft: rgba(14, 113, 106, 0.1);
+  --on-primary: #ffffff;
+  --ring: #0e716a;
+
+  --success: #15703d;
+  --success-soft: rgba(21, 112, 61, 0.1);
+  --warning: #9a4a0c;
+  --warning-soft: rgba(154, 74, 12, 0.1);
+  --danger: #bf1f1f;
+  --danger-soft: rgba(191, 31, 31, 0.1);
+  --info: #0b6296;
+  --info-soft: rgba(11, 98, 150, 0.1);
+
+  --chart-1: #0e716a;
+  --chart-2: #a29b93;
+  --chart-3: #9a4a0c;
+  --chart-4: #bf1f1f;
+  --chart-grid: rgba(28, 25, 23, 0.08);
+
+  --overlay: rgba(28, 25, 23, 0.45);
+}
+
+.dark {
+  --bg-canvas: #121110;
+  --bg-surface: #191816;
+  --bg-muted: #201f1d;
+  --bg-subtle: #2b2926;
+  --border: #2a2825;
+  --border-strong: #3e3b37;
+
+  --text-primary: #eeebe6;
+  --text-secondary: #aaa49c;
+  --text-muted: #928b83;
+
+  --primary: #41c2ae;
+  --primary-hover: #6ad1c1;
+  --primary-soft: rgba(65, 194, 174, 0.14);
+  --on-primary: #0a0a0a;
+  --ring: #41c2ae;
+
+  --success: #4cc38a;
+  --success-soft: rgba(76, 195, 138, 0.14);
+  --warning: #e5a93b;
+  --warning-soft: rgba(229, 169, 59, 0.14);
+  --danger: #f47c7e;
+  --danger-soft: rgba(244, 124, 126, 0.14);
+  --info: #5ab4e8;
+  --info-soft: rgba(90, 180, 232, 0.14);
+
+  --chart-1: #41c2ae;
+  --chart-2: #6f6962;
+  --chart-3: #e5a93b;
+  --chart-4: #f47c7e;
+  --chart-grid: rgba(238, 235, 230, 0.08);
+
+  --overlay: rgba(0, 0, 0, 0.6);
+}
+
+/* One step larger than Tailwind's defaults: controls 8, cards 12, panels 16 (nested radius stays consistent). */
+@theme {
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-figures);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-muted: var(--bg-muted);
+  --color-subtle: var(--bg-subtle);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-overlay: var(--overlay);
+
+  --color-foreground: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted-foreground: var(--text-muted);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+
+  --shadow-2xs: 0 1px 0 rgb(28 25 23 / 0.04);
+  --shadow-xs: 0 1px 2px rgb(28 25 23 / 0.05);
+  --shadow-sm: 0 2px 6px -1px rgb(28 25 23 / 0.07), 0 1px 2px rgb(28 25 23 / 0.04);
+  --shadow-lg: 0 12px 32px -8px rgb(28 25 23 / 0.16), 0 2px 6px rgb(28 25 23 / 0.05);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-in: fade-in 150ms var(--ease-out);
+  --animate-pop-in: pop-in 200ms var(--ease-out);
+  --animate-slide-in-left: slide-in-left 250ms var(--ease-out);
+  --animate-slide-in-right: slide-in-right 250ms var(--ease-out);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+@keyframes slide-in-left {
+  from { transform: translateX(-100%); }
+}
+@keyframes slide-in-right {
+  from { transform: translateX(100%); }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-ui), system-ui, -apple-system, sans-serif;
+  }
+
+  /* A visible focus ring on everything focusable that doesn't draw its own. */
+  :where(a, button, summary, [tabindex], input, select, textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Shared <Table>: on phones rows stack into labelled cards instead of scrolling sideways. */
+@media (max-width: 767px) {
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .stack-table tr {
+    padding: 0.75rem 1rem;
+  }
+  .stack-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2rem;
+    padding: 0.25rem 0 !important;
+    text-align: right !important;
+    max-width: none !important;
+    white-space: normal;
+  }
+  .stack-table td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-family: var(--font-ui), system-ui, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--text-muted);
+    text-align: left;
+  }
+  .stack-table td:first-child {
+    justify-content: flex-start;
+    text-align: left !important;
+    font-weight: 500;
+  }
+  .stack-table td:first-child::before {
+    content: none !important;
+  }
+  .stack-table td:empty {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff;
+    color: #000;
+  }
+  /* When a page marks a .print-area, only that prints (report cards, receipts, sheets). */
+  body:has(.print-area) * {
+    visibility: hidden;
+  }
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * {
+    visibility: visible;
+  }
+  body:has(.print-area) .print-area {
+    position: absolute;
+    inset: 0;
+  }
+  .print-break {
+    break-after: page;
+  }
+  /* Paper is white: print with the light theme even when the screen is dark. */
+  .dark {
+    --bg-canvas: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-muted: #f2f1ed;
+    --border: #e4e1dc;
+    --border-strong: #a29b93;
+    --text-primary: #1c1917;
+    --text-secondary: #57534e;
+    --text-muted: #6b6560;
+    --success: #15703d;
+    --warning: #9a4a0c;
+    --danger: #bf1f1f;
+    --warning-soft: rgba(154, 74, 12, 0.1);
+  }
+}

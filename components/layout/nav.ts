@@ -79,7 +79,7 @@ export const NAV: NavGroup[] = [
   {
     title: "People",
     items: [
-      { href: "/admissions", label: "Admissions", icon: UserPlus, keywords: "enquiry application new students intake", show: school("student.list") },
+      { href: "/admissions", label: "Admissions", icon: UserPlus, keywords: "enquiry application new students intake", show: school("admission.list") },
       { href: "/students", label: "Students", icon: GraduationCap, keywords: "pupils admission", show: school("student.list") },
       { href: "/guardians", label: "Guardians", icon: UsersRound, keywords: "parents family", show: school("guardian.list") },
       { href: "/teachers", label: "Staff", icon: UserCheck, keywords: "teachers employees", show: school("teacher.list") },

@@ -1,4 +1,5 @@
 /** Locale-aware formatting through Intl, in one place so switching locale (or adding Nepali) is one change. */
+import { formatDate, getCalendar } from "./dates.ts";
 
 export const LOCALE = "en-IN"; // South Asian digit grouping (1,50,000), matching npr() in lib/money.ts
 
@@ -12,8 +13,8 @@ export const formatNumber = (n: number) => integer.format(n);
 /** 92.5 -> "92.5%"; null -> "—". Takes a 0-100 value, as the API returns rates. */
 export const formatRate = (rate: number | null | undefined) => (rate === null || rate === undefined ? "—" : percent.format(rate / 100));
 
-/** "Wednesday, 3 December 2026" */
-export const formatLongDate = (d: Date) => longDate.format(d);
+/** "Wednesday, 3 December 2026", or "Wednesday, 18 Mangsir 2083" when the person reads dates in BS. */
+export const formatLongDate = (d: Date) => (getCalendar() === "BS" ? formatDate(d, "EEEE, d MMMM yyyy") : longDate.format(d));
 
 /** "2026-04" or "2026-04-01" -> "Apr" */
 export const formatMonth = (isoMonth: string) => shortMonth.format(new Date(`${isoMonth.slice(0, 7)}-01T00:00:00Z`));

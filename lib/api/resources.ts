@@ -239,6 +239,8 @@ export const studentsApi = {
   me: () => api.get<Student>("/students/me"),
   get: (id: string) => api.get<Student>(`/students/${id}`),
   create: (body: unknown) => api.post<Student>("/students", body),
+  /** CSV import: all rows or none; dryRun checks against the database without saving. */
+  importRows: (rows: unknown[], dryRun: boolean) => api.post<{ dryRun: boolean; imported: number; valid: number }>("/students/import", { rows, dryRun }),
   update: (id: string, body: unknown) => api.patch<Student>(`/students/${id}`, body),
   linkUser: (id: string, email: string) => api.post<Student>(`/students/${id}/link-user`, { email }),
   linkGuardian: (

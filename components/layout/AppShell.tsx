@@ -187,7 +187,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Access to {currentSchool.name} is temporarily disabled. Switch to another school or contact the platform administrator.
               </AlertBanner>
             )}
-            {!me.emailVerified && (
+            {/* Dashboard only: Settings has its own verify control, and the profile menu notes it everywhere. */}
+            {!me.emailVerified && pathname === "/dashboard" && (
               <AlertBanner
                 tone="warning"
                 title="Verify your email address"

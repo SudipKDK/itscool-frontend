@@ -16,7 +16,8 @@ import { toast } from "sonner";
 import { LogOut, MailCheck, Shield } from "lucide-react";
 import { authApi, schoolsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateIn, formatDateTime, getCalendar, setCalendar, type Calendar } from "@/lib/dates";
+import { formatBsDay } from "@/lib/bs";
 import { changePasswordFormSchema, schoolNameSchema } from "@/lib/schemas";
 import type { z } from "zod";
 import {
@@ -31,6 +32,7 @@ import {
   ErrorState,
   FormField,
   Input,
+  NativeSelect,
   Tabs,
   TabsContent,
   TabsList,
@@ -187,6 +189,31 @@ export default function SettingsPage() {
                     <LogOut className="h-3.5 w-3.5" />
                     Sign out all
                   </Button>
+                </div>
+
+                <div className="border-t border-border pt-4 flex items-center justify-between gap-3">
+                  <div>
+                    <label htmlFor="calendar" className="text-sm font-medium text-foreground">
+                      Calendar
+                    </label>
+                    <div className="text-xs text-muted-foreground">
+                      How dates are shown to you in this browser. Today is {formatDateIn(new Date(), "d MMMM yyyy", "AD")} AD, {formatBsDay(new Date())} BS.
+                    </div>
+                  </div>
+                  <div className="w-44 shrink-0">
+                    <NativeSelect
+                      id="calendar"
+                      value={getCalendar()}
+                      onChange={(e) => {
+                        setCalendar(e.target.value as Calendar);
+                        window.location.reload(); // dates are formatted outside React state; a reload redraws them all
+                      }}
+                      options={[
+                        { value: "AD", label: "AD (Gregorian)" },
+                        { value: "BS", label: "BS (Bikram Sambat)" },
+                      ]}
+                    />
+                  </div>
                 </div>
               </CardContent>
             </Card>

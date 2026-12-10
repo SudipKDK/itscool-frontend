@@ -7,7 +7,7 @@ export const metadata = { title: "Admissions" };
 
 export default function Page() {
   return (
-    <RequirePermission permission="student.list">
+    <RequirePermission permission="admission.list">
       <Suspense fallback={<PageSkeleton />}>
         <AdmissionsBoard />
       </Suspense>

@@ -55,3 +55,7 @@ Thumbs.db
 .claude/
 CLAUDE.md
 AGENTS.md
+
+# playwright
+/test-results/
+/playwright-report/

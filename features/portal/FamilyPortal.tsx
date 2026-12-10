@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { daysAgoIso, formatDate, formatRelative, todayIso } from "@/lib/dates";
 import { formatLongDate, formatRate } from "@/lib/format";
 import { npr, nprWhole } from "@/lib/money";
-import type { AttendanceStatus } from "@/lib/types";
+import type { AttendanceCounts, AttendanceStatus } from "@/lib/types";
 import { useUrlState } from "@/lib/useUrlState";
 import { cn, getInitials } from "@/lib/utils";
 import { Badge, Button, Card, ErrorState, RegisterCell, StatusPage, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
@@ -23,7 +23,8 @@ import { STATUS } from "@/features/attendance/status";
 import { useFamily, type FamilyChild } from "./useFamily";
 
 const DAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"] as const;
-const TABS = { tab: "homework", child: "" };
+// No tab until one is picked: the tiles above already summarise each, so details open on demand.
+const TABS = { tab: "", child: "" };
 
 export function FamilyPortal() {
   const { isStudent, children, child, loading, error, refetch } = useFamily();
@@ -93,7 +94,7 @@ function ChildPortal({ child, isStudent, siblings }: { child: FamilyChild; isStu
     { value: "timetable", label: "Timetable", show: can("timetable.read") },
     { value: "documents", label: "Documents", show: can("document.read") },
   ].filter((t) => t.show);
-  const tab = tabs.some((t) => t.value === url.tab) ? url.tab : tabs[0]?.value ?? "homework";
+  const tab = tabs.some((t) => t.value === url.tab) ? url.tab : "";
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -110,7 +111,6 @@ function ChildPortal({ child, isStudent, siblings }: { child: FamilyChild; isStu
           <p className="text-sm text-secondary">
             {child.className ?? "Not enrolled"}
             {child.rollNumber && ` · Roll ${child.rollNumber}`}
-            {` · ${formatDate(now, "EEEE d MMMM")}`}
           </p>
         </div>
       </header>
@@ -142,7 +142,7 @@ function ChildPortal({ child, isStudent, siblings }: { child: FamilyChild; isStu
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="text-3xl font-medium tabular-nums text-foreground">{formatRate(attendance.data?.rate)}</p>
-                <p className="text-xs text-secondary">Last 30 days · late counts as present</p>
+                <p className="text-xs text-secondary">{attendanceDays(attendance.data?.counts)}Last 30 days · late counts as present</p>
               </div>
               <TodayStatus status={todayRecord?.status} />
             </div>
@@ -151,7 +151,7 @@ function ChildPortal({ child, isStudent, siblings }: { child: FamilyChild; isStu
                 {recent.map((r) => (
                   <li
                     key={r.date}
-                    className={cn("h-6 flex-1 rounded-sm", r.status === "ABSENT" ? "bg-danger" : r.status === "PRESENT" ? "bg-success" : r.status === "EXCUSED" ? "bg-info" : "bg-warning")}
+                    className={cn("h-6 max-w-6 flex-1 rounded-sm",r.status === "ABSENT" ? "bg-danger" : r.status === "PRESENT" ? "bg-success" : r.status === "EXCUSED" ? "bg-info" : "bg-warning")}
                     title={`${formatDate(r.date, "EEE d MMM")}: ${STATUS[r.status].label}`}
                   >
                     <span className="sr-only">
@@ -305,6 +305,15 @@ function ChildPortal({ child, isStudent, siblings }: { child: FamilyChild; isStu
       )}
     </div>
   );
+}
+
+/** "3 of 4 days · " so a rate from very few registers reads as what it is. Same rule as lib/attendance.ts. */
+function attendanceDays(c: AttendanceCounts | undefined): string {
+  if (!c) return "";
+  const counted = Object.values(c).reduce((a, b) => a + (b ?? 0), 0) - (c.EXCUSED ?? 0);
+  if (!counted) return "";
+  const attended = (c.PRESENT ?? 0) + (c.LATE ?? 0) + (c.HALF_DAY ?? 0);
+  return `${attended} of ${counted} ${counted === 1 ? "day" : "days"} · `;
 }
 
 function TodayStatus({ status }: { status: AttendanceStatus | undefined }) {

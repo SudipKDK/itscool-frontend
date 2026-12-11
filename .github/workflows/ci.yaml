@@ -173,6 +173,7 @@ jobs:
                   if grep -qi '^x-powered-by:' <<<"$h"; then echo "::error::x-powered-by is exposed"; fail=1; fi
                   exit $fail
 
+            - run: npm ci # @playwright/test, at the version the browsers are installed for
             - run: npx playwright install --with-deps chromium
             - name: e2e smoke tests
               run: npx playwright test

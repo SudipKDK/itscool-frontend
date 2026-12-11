@@ -55,6 +55,7 @@ function FinanceSetupContent() {
   const [feeCategoryId, setFeeCategoryId] = useState("");
   const [label, setLabel] = useState("");
   const [amountRs, setAmountRs] = useState("");
+  const [ridersOnly, setRidersOnly] = useState(false);
 
   const addCat = useMutation({
     mutationFn: () => financeApi.createCategory({ name: catName, description: catDesc.trim() || null }),
@@ -77,12 +78,14 @@ function FinanceSetupContent() {
         feeCategoryId: feeCategoryId || categories.data?.[0]?.id || "",
         label,
         amount,
+        ridersOnly,
       });
     },
     onSuccess: () => {
       toast.success("Fee line added");
       setLabel("");
       setAmountRs("");
+      setRidersOnly(false);
       qc.invalidateQueries({ queryKey: ["fee-structures", schoolId, activeYearId] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -101,7 +104,7 @@ function FinanceSetupContent() {
     <div className="space-y-6">
       <PageHeader
         title="Fee structure"
-        subtitle="What each class is billed. invoicing a class uses this price list."
+        subtitle="What each class is billed. Invoicing a class uses this price list."
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -190,6 +193,10 @@ function FinanceSetupContent() {
               <FormField label="Amount (Rs)" required>
                 <Input type="number" step="0.01" min="0.01" value={amountRs} onChange={(e) => setAmountRs(e.target.value)} placeholder="15000" required />
               </FormField>
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                <input type="checkbox" checked={ridersOnly} onChange={(e) => setRidersOnly(e.target.checked)} className="h-4 w-4 accent-primary" />
+                Only students who ride school transport
+              </label>
               <Button type="submit" size="sm" disabled={!activeYearId || !grades.data?.length || !categories.data?.length} loading={addStruct.isPending}>
                 Add line
               </Button>
@@ -216,7 +223,8 @@ function FinanceSetupContent() {
                       <header className="flex items-center justify-between bg-muted px-4 py-2 text-sm">
                         <span className="font-medium text-foreground">{grade.name}</span>
                         <span className="tabular-nums text-secondary">
-                          Total <span className="font-medium text-foreground">{npr(lines.reduce((a, l) => a + l.amount, 0))}</span>
+                          Total <span className="font-medium text-foreground">{npr(lines.reduce((a, l) => a + (l.ridersOnly ? 0 : l.amount), 0))}</span>
+                          {lines.some((l) => l.ridersOnly) && ` · riders +${npr(lines.reduce((a, l) => a + (l.ridersOnly ? l.amount : 0), 0))}`}
                         </span>
                       </header>
                       <ul className="divide-y divide-border">
@@ -224,7 +232,10 @@ function FinanceSetupContent() {
                           <li key={st.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                             <span className="min-w-0 flex-1">
                               <span className="block text-foreground">{st.label}</span>
-                              <span className="block text-xs text-muted-foreground">{st.category.name}</span>
+                              <span className="block text-xs text-muted-foreground">
+                                {st.category.name}
+                                {st.ridersOnly && " · transport riders only"}
+                              </span>
                             </span>
                             <span className="whitespace-nowrap font-medium tabular-nums">{npr(st.amount)}</span>
                             <Button

@@ -36,6 +36,7 @@ import {
   statusBadgeVariant,
 } from "@/components/ui";
 import { RequirePermission } from "@/components/layout/RouteGuard";
+import { humanize } from "@/lib/utils";
 
 export default function EnrollmentsPage() {
   return (
@@ -136,7 +137,7 @@ function EnrollmentsContent() {
                 setPage(1);
               }}
               placeholder="All statuses"
-              options={ENROLLMENT_STATUSES.map((s) => ({ value: s, label: s }))}
+              options={ENROLLMENT_STATUSES.map((s) => ({ value: s, label: humanize(s) }))}
             />
           </FormField>
         </CardContent>
@@ -180,7 +181,7 @@ function EnrollmentsContent() {
                   </TableCell>
                   <TableCell className="tabular-nums text-secondary">{e.rollNumber ?? "—"}</TableCell>
                   <TableCell>
-                    <Badge variant={statusBadgeVariant(e.status)}>{e.status}</Badge>
+                    <Badge variant={statusBadgeVariant(e.status)}>{humanize(e.status)}</Badge>
                   </TableCell>
                   {can("enrollment.update") && (
                     <TableCell className="text-right">
@@ -312,12 +313,16 @@ function PromoteBulkDialog({
   onClose,
   onPromoted,
 }: {
-  sections: { id: string; name: string; grade: { name: string }; academicYear: { name: string } }[];
+  sections: { id: string; name: string; grade: { name: string }; academicYear: { name: string; startDate: string } }[];
   onClose: () => void;
   onPromoted: () => void;
 }) {
   const [fromSectionId, setFromSectionId] = useState(sections[0]?.id ?? "");
-  const [toSectionId, setToSectionId] = useState(sections[1]?.id ?? "");
+  const [pickedTo, setToSectionId] = useState("");
+  const from = sections.find((s) => s.id === fromSectionId);
+  // Only sections in a later year: promotion never moves a class sideways within one.
+  const targets = from ? sections.filter((s) => s.academicYear.startDate > from.academicYear.startDate) : [];
+  const toSectionId = targets.some((s) => s.id === pickedTo) ? pickedTo : (targets[0]?.id ?? "");
   const [outcome, setOutcome] = useState<"PROMOTED" | "REPEATED">("PROMOTED");
 
   const promote = useMutation({
@@ -360,12 +365,11 @@ function PromoteBulkDialog({
             <NativeSelect
               value={toSectionId}
               onChange={(e) => setToSectionId(e.target.value)}
-              options={sections
-                .filter((s) => s.id !== fromSectionId)
-                .map((s) => ({
-                  value: s.id,
-                  label: `${s.grade.name} – ${s.name} (${s.academicYear.name})`,
-                }))}
+              placeholder={targets.length ? undefined : "No sections in a later year yet"}
+              options={targets.map((s) => ({
+                value: s.id,
+                label: `${s.grade.name} – ${s.name} (${s.academicYear.name})`,
+              }))}
             />
           </FormField>
           <FormField label="Source outcome">
@@ -456,7 +460,7 @@ function EditEnrollmentModal({
             <NativeSelect
               value={status}
               onChange={(e) => setStatus(e.target.value as EnrollmentStatus)}
-              options={ENROLLMENT_STATUSES.map((s) => ({ value: s, label: s }))}
+              options={ENROLLMENT_STATUSES.map((s) => ({ value: s, label: humanize(s) }))}
             />
           </FormField>
           <DialogFooter>

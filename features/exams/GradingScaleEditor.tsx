@@ -23,6 +23,8 @@ const schema = z.object({ bands: z.array(band).max(20, "20 bands at most") }).su
     if (bands.findIndex((x) => x.label.trim().toLowerCase() === b.label.trim().toLowerCase()) !== i) ctx.addIssue({ code: "custom", path: ["bands", i, "label"], message: "Already used" });
     if (bands.findIndex((x) => Number(x.minPercent) === Number(b.minPercent)) !== i) ctx.addIssue({ code: "custom", path: ["bands", i, "minPercent"], message: "Two bands can't start at the same %" });
   });
+  if (bands.length && !bands.some((b) => Number(b.minPercent) === 0))
+    ctx.addIssue({ code: "custom", path: ["bands", "root"], message: "Add a band that starts at 0% (for example NG, Not graded) so every mark gets a grade." });
 });
 type Values = z.input<typeof schema>;
 
@@ -35,15 +37,17 @@ const COMMON: GradeBand[] = [
   { label: "C+", minPercent: 50, remark: "Satisfactory" },
   { label: "C", minPercent: 40, remark: "Acceptable" },
   { label: "D", minPercent: 30, remark: "Basic" },
+  { label: "NG", minPercent: 0, remark: "Not graded" },
 ];
 
 const toForm = (bands: GradeBand[]) => ({ bands: [...bands].sort((a, b) => b.minPercent - a.minPercent).map((b) => ({ label: b.label, minPercent: String(b.minPercent), remark: b.remark ?? "" })) });
 
-export function GradingScaleEditor() {
+/** readOnly: shown for reference (the Exams page); the scale is edited in Academic setup only. */
+export function GradingScaleEditor({ readOnly = false }: { readOnly?: boolean }) {
   const { schoolId, can } = useAuth();
   const qc = useQueryClient();
   const scale = useQuery({ queryKey: ["grading-scale", schoolId], queryFn: () => examsApi.getScale() });
-  const canEdit = can("grade.publish");
+  const canEdit = !readOnly && can("grade.publish");
 
   if (scale.isLoading) return <div className="h-80 animate-pulse rounded-md bg-muted" />;
   if (scale.error) return <ErrorState error={scale.error} onRetry={() => void scale.refetch()} />;
@@ -146,6 +150,7 @@ function ScaleForm({ initial, canEdit, onSaved }: { initial: GradeBand[]; canEdi
             </div>
           )}
         </div>
+        {errors?.root?.message && <p className="px-5 pb-3 text-sm text-danger">{errors.root.message}</p>}
         {canEdit && (
           <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
             <Button type="button" variant="outline" onClick={() => append({ label: "", minPercent: "", remark: "" })} disabled={fields.length >= 20}>

@@ -56,7 +56,7 @@ export default function RegisterPage() {
         {serverError && <AlertBanner tone="danger">{serverError}</AlertBanner>}
 
         <FormField label="Email address" htmlFor="email" required error={form.formState.errors.email?.message}>
-          <Input id="email" type="email" autoComplete="email" placeholder="you@school.edu" {...form.register("email")} />
+          <Input id="email" type="email" autoComplete="email" placeholder="you@school.edu.np" {...form.register("email")} />
         </FormField>
 
         <FormField

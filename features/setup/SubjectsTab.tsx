@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { academicApi } from "@/lib/api";
 import {
   Badge,
@@ -41,12 +41,18 @@ export function SubjectsTab({
 }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  // The same form adds a subject or, after the pencil on a row, edits that one.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const reset = () => {
+    setEditingId(null);
+    setName("");
+    setCode("");
+  };
   const create = useMutation({
-    mutationFn: () => academicApi.createSubject({ name, code: code.trim() || null }),
+    mutationFn: () => (editingId ? academicApi.updateSubject(editingId, { name, code: code.trim() || null }) : academicApi.createSubject({ name, code: code.trim() || null })),
     onSuccess: () => {
-      toast.success("Subject added");
-      setName("");
-      setCode("");
+      toast.success(editingId ? "Changes saved" : "Subject added");
+      reset();
       onRefresh();
     },
     onError: (err: Error) => toast.error(err.message),
@@ -56,7 +62,7 @@ export function SubjectsTab({
     <div className="grid gap-6 lg:grid-cols-3">
       <Card className="h-fit">
         <CardHeader>
-          <CardTitle>Add subject</CardTitle>
+          <CardTitle>{editingId ? "Edit subject" : "Add subject"}</CardTitle>
         </CardHeader>
         <CardContent>
           <form
@@ -73,9 +79,20 @@ export function SubjectsTab({
               <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="MATH101" />
             </FormField>
             <Button type="submit" className="w-full" loading={create.isPending}>
-              <Plus className="h-4 w-4" />
-              Add subject
+              {editingId ? (
+                "Save changes"
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  Add subject
+                </>
+              )}
             </Button>
+            {editingId && (
+              <Button type="button" variant="ghost" className="w-full" onClick={reset}>
+                Cancel
+              </Button>
+            )}
           </form>
         </CardContent>
       </Card>
@@ -107,6 +124,19 @@ export function SubjectsTab({
                     <TableCell>{s.code ? <Badge variant="neutral">{s.code}</Badge> : "—"}</TableCell>
                     <TableCell className="text-right">
                       <Button
+                        aria-label={`Edit ${s.name}`}
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingId(s.id);
+                          setName(s.name);
+                          setCode(s.code ?? "");
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        aria-label={`Delete ${s.name}`}
                         size="xs"
                         variant="ghost"
                         className="text-danger hover:bg-danger-soft"

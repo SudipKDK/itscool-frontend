@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, CheckCircle2, Info, RefreshCw, AlertTriangle } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, CheckCircle2, Info, RefreshCw, AlertTriangle, Lock, SearchX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 
@@ -109,6 +110,24 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   const message = error instanceof Error ? error.message : String(error ?? "Something went wrong.");
+  // No access, or not found (e.g. a page opened by URL): retrying can't help, so say so plainly.
+  const status = (error as { status?: unknown } | null)?.status;
+  if (status === 403 || status === 404) {
+    return (
+      <StatusPage
+        code={String(status)}
+        icon={status === 403 ? <Lock className="h-5 w-5" /> : <SearchX className="h-5 w-5" />}
+        title={status === 403 ? "You don't have access" : "Not found"}
+        description={message}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/dashboard">Back to dashboard</Link>
+          </Button>
+        }
+        className="py-10"
+      />
+    );
+  }
   return (
     <AlertBanner
       tone="danger"

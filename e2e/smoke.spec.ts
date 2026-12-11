@@ -61,7 +61,7 @@ test("teacher: dashboard to-do list and own classes", async ({ page }) => {
 });
 
 for (const role of ["parent", "student"]) {
-  test(`${role}: portal fits a phone and opens details on demand`, async ({ page }) => {
+  test(`${role}: portal fits a phone and each section is its own page`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await signIn(page, role);
@@ -69,11 +69,11 @@ for (const role of ["parent", "student"]) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, "no sideways scrolling at 375px").toBeLessThanOrEqual(0);
 
-    // Homework: the one tab both families and students have (students can't read fees).
-    await expect(page.getByRole("tabpanel")).toHaveCount(0);
-    await page.getByRole("tab", { name: "Homework" }).click();
-    await expect(page).toHaveURL(/tab=homework/);
-    await expect(page.getByRole("tabpanel")).toBeVisible();
+    // The dashboard links to each section's page (students can't read fees).
+    await page.getByRole("link", { name: "See all: Homework" }).click();
+    await expect(page).toHaveURL(/\/my\/homework/);
+    await expect(page.getByRole("heading", { name: "Homework", level: 1 })).toBeVisible();
+    for (const path of ["/my/results", "/my/attendance", "/my/timetable", "/my/documents"]) await expectRenders(page, path);
     expect(errors).toEqual([]);
   });
 }

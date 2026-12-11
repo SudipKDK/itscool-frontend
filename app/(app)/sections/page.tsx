@@ -177,6 +177,7 @@ function SectionsContent() {
                       </Button>
                       {can("classroom.delete") && (
                         <Button
+                          aria-label={`Delete ${s.grade.name} – ${s.name}`}
                           size="xs"
                           variant="ghost"
                           className="text-danger hover:bg-danger-soft"

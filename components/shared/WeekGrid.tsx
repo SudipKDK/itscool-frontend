@@ -1,6 +1,6 @@
 "use client";
 
-import { DAYS, type Day, type TimetableEntry } from "@/lib/types";
+import type { Day, TimetableEntry } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Trash2 } from "lucide-react";
 
@@ -14,10 +14,8 @@ const SHORT_DAY: Record<Day, string> = {
   SUNDAY: "Sun",
 };
 
-const TODAY_INDEX = () => {
-  const jsDay = new Date().getDay();
-  return jsDay === 0 ? 6 : jsDay - 1;
-};
+// Nepali school week: Sunday to Friday, Saturday off. Indexed like Date.getDay().
+const WEEK: Day[] = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
 export function WeekGrid({
   entries,
@@ -38,12 +36,11 @@ export function WeekGrid({
     );
   }
 
-  const today = DAYS[TODAY_INDEX()];
-  const hasWeekend = entries.some((e) => e.dayOfWeek === "SATURDAY" || e.dayOfWeek === "SUNDAY");
-  const visibleDays = hasWeekend ? DAYS : DAYS.slice(0, 5);
+  const today = WEEK[new Date().getDay()];
+  const visibleDays = entries.some((e) => e.dayOfWeek === "SATURDAY") ? WEEK : WEEK.slice(0, 6);
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 xl:grid-cols-7">
+    <div className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-3", visibleDays.length === 7 ? "xl:grid-cols-7" : "xl:grid-cols-6")}>
       {visibleDays.map((day) => {
         const dayEntries = entries
           .filter((e) => e.dayOfWeek === day)

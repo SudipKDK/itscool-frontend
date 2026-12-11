@@ -38,6 +38,7 @@ import {
 import { RequirePermission } from "@/components/layout/RouteGuard";
 
 const ROLES = ["SCHOOL_ADMIN", "TEACHER", "STUDENT", "GUARDIAN"] as const;
+const STAFF_ROLES = ["SCHOOL_ADMIN", "TEACHER"] as const; // family roles come with linking a student/guardian record
 
 export default function MembersPage() {
   return (
@@ -48,7 +49,7 @@ export default function MembersPage() {
 }
 
 function MembersContent() {
-  const { schoolId, can } = useAuth();
+  const { schoolId, can, me, reload } = useAuth();
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [role, setRole] = useState("");
@@ -67,13 +68,19 @@ function MembersContent() {
       }),
   });
 
+  // The last admin can't be removed (the API refuses too), so don't offer it.
+  const admins = useQuery({ queryKey: ["members", schoolId, "admins"], queryFn: () => membersApi.list({ role: "SCHOOL_ADMIN", pageSize: 1 }) });
+  const lastAdmin = (admins.data?.meta?.total ?? 0) <= 1;
+  const removingSelf = removeTarget?.userId === me?.id && removeTarget?.roleName === "SCHOOL_ADMIN";
+
   const remove = useMutation({
     mutationFn: ({ userId, roleName }: { userId: string; roleName: string }) =>
       membersApi.removeRole(userId, roleName),
-    onSuccess: () => {
+    onSuccess: (_, v) => {
       toast.success("Role removed");
       setRemoveTarget(null);
       qc.invalidateQueries({ queryKey: ["members", schoolId] });
+      if (v.userId === me?.id) void reload(); // your own permissions just changed
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -148,7 +155,7 @@ function MembersContent() {
                       {m.roles.map((r) => (
                         <Badge key={r} variant={r === "SCHOOL_ADMIN" ? "primary" : "neutral"} className="gap-1.5">
                           <span>{humanize(r)}</span>
-                          {can("user.delete") && (
+                          {can("user.delete") && !(r === "SCHOOL_ADMIN" && lastAdmin) && (
                             <button
                               type="button"
                               onClick={() => setRemoveTarget({ userId: m.userId, email: m.email, roleName: r })}
@@ -182,8 +189,12 @@ function MembersContent() {
       <ConfirmDialog
         open={!!removeTarget}
         onOpenChange={(o) => !o && setRemoveTarget(null)}
-        title={`Remove ${removeTarget?.roleName ?? ""} role?`}
-        description={`Revoke ${removeTarget?.roleName ?? ""} from ${removeTarget?.email ?? ""}? The last school admin cannot be removed.`}
+        title={removingSelf ? "Remove your own admin role?" : `Remove ${humanize(removeTarget?.roleName ?? "")} role?`}
+        description={
+          removingSelf
+            ? "You'll lose admin access to this school straight away, and only another admin can give it back."
+            : `${removeTarget?.email ?? ""} will no longer have the ${humanize(removeTarget?.roleName ?? "").toLowerCase()} role here.`
+        }
         confirmLabel="Remove role"
         loading={remove.isPending}
         onConfirm={() =>
@@ -225,11 +236,11 @@ function AddMemberDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
           <FormField label="Email address" required>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@school.edu" required />
           </FormField>
-          <FormField label="Role" required>
+          <FormField label="Role" required hint="Students and guardians get portal access from their own profile page (Portal access).">
             <NativeSelect
               value={roleName}
               onChange={(e) => setRoleName(e.target.value)}
-              options={ROLES.map((r) => ({ value: r, label: humanize(r) }))}
+              options={STAFF_ROLES.map((r) => ({ value: r, label: humanize(r) }))}
             />
           </FormField>
           <DialogFooter>

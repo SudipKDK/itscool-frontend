@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           {serverError && <AlertBanner tone="danger">{serverError}</AlertBanner>}
           <FormField label="Email address" htmlFor="email" required error={form.formState.errors.email?.message}>
-            <Input id="email" type="email" placeholder="you@school.edu" {...form.register("email")} />
+            <Input id="email" type="email" placeholder="you@school.edu.np" {...form.register("email")} />
           </FormField>
           <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
             Send reset link

@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { academicApi } from "@/lib/api";
 import { DAYS, type Section } from "@/lib/types";
+import { humanize } from "@/lib/utils";
 import {
   Button,
   Dialog,
@@ -87,7 +88,7 @@ export function AddLessonDialog({
             <NativeSelect
               value={dayOfWeek}
               onChange={(e) => setDayOfWeek(e.target.value)}
-              options={DAYS.map((d) => ({ value: d, label: d }))}
+              options={DAYS.filter((d) => d !== "SATURDAY").map((d) => ({ value: d, label: humanize(d) }))}
             />
           </FormField>
 

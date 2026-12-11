@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { ArrowRightLeft, Copy, Plus, Trash2 } from "lucide-react";
 import { api, academicApi, enrollmentsApi, teachersApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { usePageTitle } from "@/lib/usePageTitle";
 import { type Enrollment, type Section, type TimetableEntry } from "@/lib/types";
 import {
   Badge,
@@ -36,6 +37,7 @@ import {
 import { WeekGrid } from "@/components/shared/WeekGrid";
 import { AddSubjectDialog, EditEnrollmentDialog, EditSectionDialog, PromoteDialog } from "@/features/sections/SectionDialogs";
 import { AddLessonDialog, CloneTimetableDialog } from "@/features/sections/TimetableDialogs";
+import { humanize } from "@/lib/utils";
 
 export function SectionDetail() {
   const { id } = useParams<{ id: string }>();
@@ -46,6 +48,7 @@ export function SectionDetail() {
     queryKey: ["section", schoolId, id],
     queryFn: () => academicApi.getSection(id),
   });
+  usePageTitle(section.data && `${section.data.grade.name} – ${section.data.name}`);
 
   const roster = useQuery({
     queryKey: ["enrollments", schoolId, "section", id],
@@ -227,7 +230,7 @@ export function SectionDetail() {
                           </TableCell>
                           <TableCell className="font-mono text-xs text-secondary">{e.student.admissionNumber ?? "—"}</TableCell>
                           <TableCell>
-                            <Badge variant={statusBadgeVariant(e.status)}>{e.status}</Badge>
+                            <Badge variant={statusBadgeVariant(e.status)}>{humanize(e.status)}</Badge>
                           </TableCell>
                           {can("enrollment.update") && (
                             <TableCell className="text-right">
@@ -313,7 +316,8 @@ export function SectionDetail() {
       {cloneOpen && (
         <CloneTimetableDialog
           toSectionId={sec.id}
-          sections={(allSections.data ?? []).filter((s) => s.id !== sec.id)}
+          // Promotion moves a class into a later year, never sideways within this one.
+          sections={(allSections.data ?? []).filter((s) => s.academicYear.startDate > sec.academicYear.startDate)}
           onClose={() => setCloneOpen(false)}
           onCloned={() => {
             qc.invalidateQueries({ queryKey: ["section", schoolId, id] });
@@ -325,7 +329,8 @@ export function SectionDetail() {
       {promoteOpen && (
         <PromoteDialog
           fromSection={sec}
-          sections={(allSections.data ?? []).filter((s) => s.id !== sec.id)}
+          // Promotion moves a class into a later year, never sideways within this one.
+          sections={(allSections.data ?? []).filter((s) => s.academicYear.startDate > sec.academicYear.startDate)}
           roster={roster.data?.data ?? []}
           onClose={() => setPromoteOpen(false)}
           onPromoted={() => {
@@ -422,6 +427,7 @@ function ClassSubjectsTable({
             {canEdit && (
               <TableCell className="text-right">
                 <Button
+                  aria-label="Remove subject"
                   size="xs"
                   variant="ghost"
                   className="text-danger hover:bg-danger-soft"

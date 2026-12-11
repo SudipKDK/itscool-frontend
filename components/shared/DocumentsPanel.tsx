@@ -153,7 +153,7 @@ export function StudentDocumentsPanel({ studentId }: { studentId: string }) {
         <div>
           <CardTitle>Documents</CardTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
-            PDF, PNG, JPEG, WebP, DOCX, XLSX, or PPTX up to 10 MB.
+            {canUpload ? "PDF, PNG, JPEG, WebP, DOCX, XLSX, or PPTX up to 10 MB." : "Records the school has shared with you."}
           </p>
         </div>
       </CardHeader>

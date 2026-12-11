@@ -16,7 +16,7 @@ const RESOURCE: Record<string, string> = {
   student: "Students",
   teacher: "Staff",
   guardian: "Guardians",
-  enrollment: "Enrolments",
+  enrollment: "Enrollments",
   attendance: "Attendance",
   grade: "Exams and marks",
   fee: "Fees",

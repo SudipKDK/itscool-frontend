@@ -1,14 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { getInitials } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui";
 import { useFamily } from "./useFamily";
 
-/** Top-bar switcher for guardians with more than one child; picking a child opens their portal. */
+/** Top-bar switcher for guardians with more than one child: shows the picked child on this page, or the dashboard elsewhere. */
 export function ChildSwitcher() {
   const router = useRouter();
+  const pathname = usePathname();
   const { isGuardian, isStudent, children, child } = useFamily();
   if (!isGuardian || isStudent || children.length < 2 || !child) return null;
   return (
@@ -29,7 +30,7 @@ export function ChildSwitcher() {
       <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>Your children</DropdownMenuLabel>
         {children.map((c) => (
-          <DropdownMenuItem key={c.id} onSelect={() => router.push(`/dashboard?child=${c.id}`)} className="gap-2.5">
+          <DropdownMenuItem key={c.id} onSelect={() => router.push(`${pathname.startsWith("/my/") ? pathname : "/dashboard"}?child=${c.id}`)} className="gap-2.5">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-soft text-2xs font-medium text-primary" aria-hidden>
               {getInitials(c.name)}
             </span>

@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { ArrowRight, GraduationCap, MoreHorizontal, Phone, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { academicApi, admissionsApi, type AdmissionPage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatDate, formatRelative } from "@/lib/dates";
+import { formatDate, formatRelative, toInputDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import { GENDERS, type Admission, type AdmissionStage } from "@/lib/types";
 import { useUrlState } from "@/lib/useUrlState";
@@ -451,7 +451,7 @@ function ApplicantPanel({ a, canEdit, onMove, onClose }: { a: Admission; canEdit
                           <Input value={admNo} onChange={(e) => setAdmNo(e.target.value)} maxLength={50} className="font-mono" />
                         </FormField>
                       </div>
-                      <p className="text-xs text-secondary">Creates the student, their enrolment and {a.guardianFirstName} as primary guardian, together.</p>
+                      <p className="text-xs text-secondary">Creates the student, their enrollment and {a.guardianFirstName} as primary guardian, together.</p>
                       <Button type="submit" loading={enrol.isPending} className="w-full">
                         <GraduationCap className="h-4 w-4" aria-hidden />
                         Enrol {a.firstName}
@@ -563,7 +563,7 @@ function EnquiryDialog({ academicYearId, onClose }: { academicYearId: string; on
               <NativeSelect placeholder={grades.isLoading ? "Loading classes…" : "Choose a class"} options={[...(grades.data ?? [])].sort((x, y) => x.level - y.level).map((g) => ({ value: g.id, label: g.name }))} {...form.register("gradeId")} />
             </FormField>
             <FormField label="Date of birth" error={e.dateOfBirth?.message}>
-              <Input type="date" {...form.register("dateOfBirth")} />
+              <Input type="date" max={toInputDate(new Date())} {...form.register("dateOfBirth")} />
             </FormField>
             <FormField label="Gender">
               <NativeSelect placeholder="Not specified" options={GENDERS.map((g) => ({ value: g, label: humanize(g) }))} {...form.register("gender")} />

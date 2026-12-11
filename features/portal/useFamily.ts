@@ -5,6 +5,22 @@ import { useSearchParams } from "next/navigation";
 import { guardiansApi, studentsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
+const CHILD_KEY = "portalChild";
+const sessionGet = (k: string) => {
+  try {
+    return sessionStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const sessionSet = (k: string, v: string) => {
+  try {
+    sessionStorage.setItem(k, v);
+  } catch {
+    // private browsing: the choice just doesn't stick
+  }
+};
+
 export type FamilyChild = { id: string; name: string; firstName: string; className: string | null; rollNumber: string | null; relationship: string | null };
 
 /**
@@ -47,7 +63,10 @@ export function useFamily() {
           };
         });
 
-  const wanted = params.get("child");
+  // The chosen child (?child=, set by the switcher) sticks for the session, so the portal's pages agree.
+  const fromUrl = params.get("child");
+  if (fromUrl) sessionSet(CHILD_KEY, fromUrl);
+  const wanted = fromUrl ?? sessionGet(CHILD_KEY);
   const child = children.find((c) => c.id === wanted) ?? children[0] ?? null;
   const query = isStudent ? me : guardian;
 

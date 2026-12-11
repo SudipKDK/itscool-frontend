@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Download, FileUp, GraduationCap, Plus, Search, SearchX, UserCog, X } from "lucide-react";
 import { academicApi, reportsApi, studentsApi, type StudentSort } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useOpenFromUrl } from "@/lib/useOpenFromUrl";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
@@ -52,7 +53,7 @@ export function StudentsList() {
   const router = useRouter();
   const qc = useQueryClient();
   const [url, setUrl, queryString] = useUrlState(DEFAULTS);
-  const [admitOpen, setAdmitOpen] = useState(false);
+  const [admitOpen, setAdmitOpen] = useOpenFromUrl();
   const [importOpen, setImportOpen] = useState(false);
   const [bulk, setBulk] = useState<StudentRow[] | null>(null);
   const [columns, setColumns] = useStoredState<ColumnVisibilityState>(`itscool.students.columns.${schoolId}`, DEFAULT_HIDDEN);

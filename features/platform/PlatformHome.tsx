@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Building2, ChevronRight, Plus, Search } from "lucide-react";
 import { platformApi } from "@/lib/api";
 import { formatDate, formatRelative } from "@/lib/dates";
-import { formatMonth, formatNumber } from "@/lib/format";
+import { formatMonth, formatNumber, plural } from "@/lib/format";
 import { nprWhole } from "@/lib/money";
 import type { PlatformSchool } from "@/lib/types";
 import { useUrlState } from "@/lib/useUrlState";
@@ -59,7 +59,7 @@ export function PlatformOverview() {
 
       <section aria-label="Key figures" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Schools" loading={overview.isLoading} value={o ? formatNumber(o.schools.total) : "—"} hint={o ? `${o.schools.newLast30Days} new in 30 days · ${o.schools.suspended} suspended` : undefined} />
-        <StatCard label="Active students" loading={overview.isLoading} value={o ? formatNumber(o.activeStudents) : "—"} hint={o ? `${formatNumber(o.activeTeachers)} active teachers` : undefined} />
+        <StatCard label="Active students" loading={overview.isLoading} value={o ? formatNumber(o.activeStudents) : "—"} hint={o ? `${plural(o.activeTeachers, "active teacher")}` : undefined} />
         <StatCard label="Users" loading={overview.isLoading} value={o ? formatNumber(o.users.total) : "—"} hint={o ? `${formatNumber(o.users.newLast30Days)} new in 30 days · ${Math.round((o.users.verified / Math.max(1, o.users.total)) * 100)}% verified` : undefined} />
         <StatCard
           label="Monthly recurring revenue"

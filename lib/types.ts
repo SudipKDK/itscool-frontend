@@ -109,7 +109,14 @@ export type Teacher = TeacherSummary & {
   designation: string | null;
   isActive: boolean;
   joinedAt: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  qualifications?: string | null;
 };
+
+/** What a teacher can change about themselves. */
+export type TeacherPersonal = { firstName: string | null; lastName: string | null; phone: string | null; qualifications: string | null };
 
 export type TeacherSectionRef = {
   id: string;
@@ -138,7 +145,7 @@ export type Section = {
   name: string;
   capacity: number | null;
   grade: { id: string; name: string; level: number };
-  academicYear: { id: string; name: string; isCurrent: boolean };
+  academicYear: { id: string; name: string; isCurrent: boolean; startDate: string };
   classTeacher: TeacherSummary | null;
   room: { id: string; name: string } | null;
   _count: { enrollments: number };
@@ -160,6 +167,7 @@ export type Gender = (typeof GENDERS)[number];
 
 export type Student = {
   id: string;
+  user?: { email: string } | null; // on the detail view only
   firstName: string;
   lastName: string;
   email: string | null;
@@ -289,6 +297,8 @@ export type Register = {
   date: string;
   status: "NOT_TAKEN" | "DRAFT" | "SUBMITTED";
   submittedAt: string | null;
+  canTake?: boolean; // false: someone else's register (view only)
+  closedReason?: string | null; // Saturday, a holiday, or too long ago
   students: {
     id: string;
     firstName: string;
@@ -299,7 +309,22 @@ export type Register = {
     enrolled: boolean;
     status: AttendanceStatus | null;
     remark: string | null;
+    /** The family's approved absence request covering this day: the register suggests Excused with it. */
+    excuse?: string | null;
   }[];
+};
+
+export type AbsenceRequest = {
+  id: string;
+  fromDate: string;
+  toDate: string;
+  reason: string;
+  status: "PENDING" | "APPROVED" | "DECLINED";
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  student: { id: string; name: string; className: string | null };
+  guardian: { id: string; name: string };
 };
 
 export type DailyRow = {
@@ -354,11 +379,16 @@ export type NotificationPreferences = {
   email: string | null;
 };
 
+export type NoticeRole = "TEACHER" | "STUDENT" | "GUARDIAN";
+
 export type Announcement = {
   id: string;
+  authorId?: string | null;
   title: string;
   body: string;
   audience: "SCHOOL" | "GRADE" | "SECTION";
+  /** Who reads it; empty means everyone in the audience. */
+  roles: NoticeRole[];
   grade: { id: string; name: string } | null;
   section: { id: string; name: string; grade: { name: string } } | null;
   author: { email: string } | null;
@@ -452,7 +482,18 @@ export type SectionResults = {
   })[];
 };
 
+export const CONDUCT_GRADES = ["Excellent", "Very good", "Good", "Satisfactory", "Needs improvement"] as const;
+
+/** The class teacher's remark and conduct grade per student, for one exam and section. */
+export type ExamRemarks = {
+  exam: { id: string; name: string; publishedAt: string | null };
+  canEdit: boolean;
+  students: { id: string; name: string; rollNumber: string | null; remark: string | null; conduct: string | null }[];
+};
+
 export type ReportCard = ResultOutcome & {
+  classTeacherRemark?: string | null;
+  conduct?: string | null;
   exam: {
     id: string;
     name: string;
@@ -499,6 +540,8 @@ export type Assignment = {
 export type Submission = {
   body: string;
   link: string | null;
+  /** How it reached the teacher: here, on paper, or marked as not handed in. */
+  kind?: "ONLINE" | "PAPER" | "MISSING";
   submittedAt: string;
   late: boolean;
   points: number | null;
@@ -546,6 +589,8 @@ export type FeeStructure = {
   id: string;
   label: string;
   amount: number;
+  /** Billed only to students on a transport route. */
+  ridersOnly: boolean;
   gradeId: string;
   feeCategoryId: string;
   grade: { id: string; name: string; level: number };
@@ -661,6 +706,7 @@ export type StoredDocument = {
 export type Overview = {
   academicYear: { id: string; name: string };
   people: { students: number; teachers: number; sections: number };
+  setup?: { subjectsWithoutTeacher: number; periods: number; gradeBands: number }; // absent from older API builds
   attendance: {
     last30Days: { rate: number | null; counts: AttendanceCounts };
     registersSubmittedToday: number;
@@ -867,3 +913,6 @@ export type Admission = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type NoticeReader = { userId: string; name: string; role: "TEACHER" | "STUDENT" | "GUARDIAN" | "STAFF"; readAt?: string };
+export type NoticeReaders = { read: (NoticeReader & { readAt: string })[]; notRead: NoticeReader[] };

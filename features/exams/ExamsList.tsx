@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ChevronRight, FileCheck2, Plus, Trash2 } from "lucide-react";
 import { academicApi, examsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useOpenFromUrl } from "@/lib/useOpenFromUrl";
 import { formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import type { AcademicYear } from "@/lib/types";
@@ -42,7 +43,7 @@ export function ExamsList() {
   const { schoolId, can } = useAuth();
   const qc = useQueryClient();
   const [url, setUrl] = useUrlState(DEFAULTS);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useOpenFromUrl();
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
   const admin = can("grade.publish");
 
@@ -154,8 +155,17 @@ export function ExamsList() {
           )}
         </TabsContent>
 
-        <TabsContent value="grading">
-          <GradingScaleEditor />
+        <TabsContent value="grading" className="space-y-3">
+          {admin && (
+            <p className="text-sm text-secondary">
+              To change the scale, go to{" "}
+              <Link href="/setup" className="font-medium text-primary hover:underline">
+                Academic setup → Grading scale
+              </Link>
+              .
+            </p>
+          )}
+          <GradingScaleEditor readOnly />
         </TabsContent>
       </Tabs>
 

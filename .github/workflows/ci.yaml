@@ -1,15 +1,15 @@
 name: CI
 on:
     push:
-        branches: [dev, staging]
+        branches: [main]
     pull_request:
-        branches: [dev, staging]
+        branches: [main]
     workflow_dispatch:
 permissions:
     contents: read
 concurrency:
     group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-    # Cancel superseded PR runs only: every push to dev/staging must finish and publish its image.
+    # Cancel superseded PR runs only: every push to main must finish and publish its image.
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
     checks:
@@ -17,12 +17,12 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@v7
               with:
                   persist-credentials: false
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@v7
               with:
-                  node-version: 24 # same as the Dockerfile
+                  node-version: 25 # same as the Dockerfile
                   cache: npm
             - run: npm ci
             - run: npm run lint
@@ -34,16 +34,16 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 10
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@v7
               with:
                   persist-credentials: false
                   fetch-depth: 0 # gitleaks scans the whole history
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@v7
               with:
-                  node-version: 24
+                  node-version: 25
             # Only what ships in the image; dev-only advisories are left to Dependabot.
             - run: npm audit --omit=dev --audit-level=high
-            - uses: gitleaks/gitleaks-action@v2
+            - uses: gitleaks/gitleaks-action@v3
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -53,10 +53,10 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 5
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@v7
               with:
                   persist-credentials: false
-            - uses: actions/dependency-review-action@v4
+            - uses: actions/dependency-review-action@v5
               with:
                   fail-on-severity: high
 
@@ -89,22 +89,22 @@ jobs:
         env:
             LOCAL_IMAGE: frontend:ci
         steps:
-            - uses: actions/checkout@v5
+            - uses: actions/checkout@v7
               with:
                   persist-credentials: false
 
             # The API runs from source: migrations and demo seeding aren't in its production image.
-            # shortcut: always the backend's dev branch; pin a matching ref if staging diverges.
-            - uses: actions/checkout@v5
+            # shortcut: always the backend's main branch; pin a matching ref if the two repos' APIs diverge.
+            - uses: actions/checkout@v7
               with:
                   repository: SudipKDK/itscool-backend
-                  ref: dev
+                  ref: main
                   path: .backend
                   persist-credentials: false
 
-            - uses: actions/setup-node@v4
+            - uses: actions/setup-node@v7
               with:
-                  node-version: 24
+                  node-version: 25
                   cache: npm
                   cache-dependency-path: |
                       package-lock.json
@@ -137,7 +137,7 @@ jobs:
             - uses: docker/setup-buildx-action@v4
 
             - name: build image
-              uses: docker/build-push-action@v6
+              uses: docker/build-push-action@v7
               with:
                   context: .
                   load: true
@@ -183,7 +183,7 @@ jobs:
               run: |
                   docker logs web || true
                   cat .backend/backend.log || true
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@v7
               if: failure()
               with:
                   name: playwright-traces
@@ -200,16 +200,16 @@ jobs:
                   password: ${{ secrets.GITHUB_TOKEN }}
             - name: image metadata
               id: meta
-              uses: docker/metadata-action@v5
+              uses: docker/metadata-action@v6
               with:
                   images: ghcr.io/${{ github.repository }}
                   tags: |
                       type=sha,prefix=
                       type=ref,event=branch
-                      type=raw,value=latest,enable=${{ github.ref == 'refs/heads/dev' }}
+                      type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             - name: push image
               if: github.event_name == 'push'
-              uses: docker/build-push-action@v6
+              uses: docker/build-push-action@v7
               with:
                   context: .
                   push: true

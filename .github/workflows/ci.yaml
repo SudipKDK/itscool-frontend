@@ -1,15 +1,15 @@
 name: CI
 on:
     push:
-        branches: [dev, staging]
+        branches: [main]
     pull_request:
-        branches: [dev, staging]
+        branches: [main]
     workflow_dispatch:
 permissions:
     contents: read
 concurrency:
     group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-    # Cancel superseded PR runs only: every push to dev/staging must finish and publish its image.
+    # Cancel superseded PR runs only: every push to main must finish and publish its image.
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
     checks:
@@ -94,11 +94,11 @@ jobs:
                   persist-credentials: false
 
             # The API runs from source: migrations and demo seeding aren't in its production image.
-            # shortcut: always the backend's dev branch; pin a matching ref if staging diverges.
+            # shortcut: always the backend's main branch; pin a matching ref if the two repos' APIs diverge.
             - uses: actions/checkout@v5
               with:
                   repository: SudipKDK/itscool-backend
-                  ref: dev
+                  ref: main
                   path: .backend
                   persist-credentials: false
 
@@ -206,7 +206,7 @@ jobs:
                   tags: |
                       type=sha,prefix=
                       type=ref,event=branch
-                      type=raw,value=latest,enable=${{ github.ref == 'refs/heads/dev' }}
+                      type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             - name: push image
               if: github.event_name == 'push'
               uses: docker/build-push-action@v6

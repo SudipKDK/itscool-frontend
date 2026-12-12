@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { api, guardiansApi, studentsApi, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { GENDERS } from "@/lib/types";
+import { toInputDate } from "@/lib/dates";
 import { humanize } from "@/lib/utils";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormField, Input, NativeSelect } from "@/components/ui";
 
@@ -125,7 +126,7 @@ export function AdmitStudentDialog({ open, onOpenChange, sections, onAdmitted }:
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Admit a student</DialogTitle>
-          <DialogDescription>Creates the student, their enrolment and their guardian together. If anything fails, nothing is saved.</DialogDescription>
+          <DialogDescription>Creates the student, their enrollment and their guardian together. If anything fails, nothing is saved.</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit((v) => admit.mutate(v))} className="space-y-6" noValidate>
           <fieldset className="space-y-3">
@@ -147,14 +148,14 @@ export function AdmitStudentDialog({ open, onOpenChange, sections, onAdmitted }:
                 <NativeSelect placeholder="Not specified" options={GENDERS.map((g) => ({ value: g, label: humanize(g) }))} {...register("gender")} />
               </FormField>
               <FormField label="Date of birth" error={errors.dateOfBirth?.message}>
-                <Input type="date" {...register("dateOfBirth")} />
+                <Input type="date" max={toInputDate(new Date())} {...register("dateOfBirth")} />
               </FormField>
             </div>
           </fieldset>
 
           <fieldset className="space-y-3 border-t border-border pt-5">
-            <legend className="sr-only">Enrolment</legend>
-            <p className="text-sm font-medium text-foreground">Enrolment</p>
+            <legend className="sr-only">Enrollment</legend>
+            <p className="text-sm font-medium text-foreground">Enrollment</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField label="Class and section" error={errors.sectionId?.message}>
                 <NativeSelect

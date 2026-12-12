@@ -1,6 +1,6 @@
 "use client";
 
-import { formatNumber } from "@/lib/format";
+import { formatNumber, plural } from "@/lib/format";
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -142,7 +142,7 @@ function ReportsContent() {
 
       {ov && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Active students" value={formatNumber(ov.people.students)} hint={`${formatNumber(ov.people.teachers)} teachers · ${formatNumber(ov.people.sections)} sections`} />
+          <StatCard label="Active students" value={formatNumber(ov.people.students)} hint={`${plural(ov.people.teachers, "teacher")} · ${plural(ov.people.sections, "section")}`} />
           <StatCard
             label="30-day attendance"
             value={ov.attendance.last30Days.rate !== null ? `${ov.attendance.last30Days.rate}%` : "—"}

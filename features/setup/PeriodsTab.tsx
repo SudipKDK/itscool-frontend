@@ -133,6 +133,7 @@ export function PeriodsTab({
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
+                        aria-label={`Delete ${p.name}`}
                         size="xs"
                         variant="ghost"
                         className="text-danger hover:bg-danger-soft"

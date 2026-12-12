@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { formatDate } from "@/lib/dates";
 import { formatNumber, formatRate } from "@/lib/format";
-import type { ExamDetail as Exam, ExamSubject, Section, SectionResults } from "@/lib/types";
+import { CONDUCT_GRADES, type ExamDetail as Exam, type ExamSubject, type Section, type SectionResults } from "@/lib/types";
 import { useUrlState } from "@/lib/useUrlState";
 import { cn } from "@/lib/utils";
 import {
@@ -178,6 +178,9 @@ export function ExamDetail() {
             <TabsTrigger value="results" disabled={!groups.length}>
               Results
             </TabsTrigger>
+            <TabsTrigger value="remarks" disabled={!groups.length}>
+              Remarks
+            </TabsTrigger>
             <TabsTrigger value="cards" disabled={!groups.length}>
               Report cards
             </TabsTrigger>
@@ -253,6 +256,9 @@ export function ExamDetail() {
 
         <TabsContent value="results">
           {sectionId && <ResultsSheet exam={ex} groups={groups} sectionId={sectionId} onSection={(s) => setUrl({ section: s })} />}
+        </TabsContent>
+        <TabsContent value="remarks">
+          {sectionId && <RemarksSheet exam={ex} groups={groups} sectionId={sectionId} onSection={(s) => setUrl({ section: s })} />}
         </TabsContent>
         <TabsContent value="cards">
           {sectionId && <ReportCards exam={ex} groups={groups} sectionId={sectionId} studentId={url.student} onChange={(p) => setUrl(p)} />}
@@ -461,6 +467,90 @@ function ResultsSheet({ exam, groups, sectionId, onSection }: { exam: Exam; grou
   );
 }
 
+/** The class teacher's remark and conduct grade for each student; printed on the report card. Locked once published. */
+function RemarksSheet({ exam, groups, sectionId, onSection }: { exam: Exam; groups: Group[]; sectionId: string; onSection: (id: string) => void }) {
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const remarks = useQuery({ queryKey: ["exam-remarks", schoolId, exam.id, sectionId], queryFn: () => examsApi.remarks(exam.id, sectionId) });
+  // Edits on top of what's saved, per student; cleared when saved.
+  const [edits, setEdits] = useState<Record<string, { remark: string | null; conduct: string | null }>>({});
+  const rows = (remarks.data?.students ?? []).map((s) => ({ ...s, ...edits[s.id] }));
+  const dirty = Object.keys(edits).length;
+  const canEdit = remarks.data?.canEdit ?? false;
+  const edit = (id: string, patch: Partial<{ remark: string | null; conduct: string | null }>) =>
+    setEdits((e) => {
+      const base = rows.find((r) => r.id === id)!;
+      return { ...e, [id]: { remark: base.remark, conduct: base.conduct, ...patch } };
+    });
+  const save = useMutation({
+    mutationFn: () => examsApi.saveRemarks(exam.id, sectionId, Object.entries(edits).map(([studentId, v]) => ({ studentId, remark: v.remark?.trim() || null, conduct: v.conduct || null }))),
+    onSuccess: (r) => {
+      toast.success(`Saved remarks for ${formatNumber(r.saved)} ${r.saved === 1 ? "student" : "students"}`);
+      setEdits({});
+      void qc.invalidateQueries({ queryKey: ["exam-remarks", schoolId, exam.id, sectionId] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <SectionPicker
+          groups={groups}
+          sectionId={sectionId}
+          onSection={(s) => {
+            if (dirty && !window.confirm("Discard unsaved remarks?")) return;
+            setEdits({});
+            onSection(s);
+          }}
+        />
+        {canEdit && (
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty}>
+            Save {dirty ? `${formatNumber(dirty)} ${dirty === 1 ? "change" : "changes"}` : "remarks"}
+          </Button>
+        )}
+      </div>
+      {remarks.data && !canEdit && (
+        <p className="text-sm text-secondary">
+          {exam.publishedAt ? "Results are published, so remarks are locked." : "Only this class's class teacher writes its remarks. You can read them."}
+        </p>
+      )}
+      {remarks.isLoading ? (
+        <div className="h-64 animate-pulse rounded-md bg-muted" />
+      ) : remarks.error ? (
+        <ErrorState error={remarks.error} onRetry={() => void remarks.refetch()} />
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+          {rows.map((r) => (
+            <li key={r.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[12rem_11rem_minmax(0,1fr)] sm:items-start">
+              <p className="text-sm font-medium text-foreground sm:pt-2">
+                {r.rollNumber && <span className="mr-1.5 tabular-nums text-muted-foreground">{r.rollNumber}.</span>}
+                {r.name}
+              </p>
+              {canEdit ? (
+                <>
+                  <NativeSelect
+                    aria-label={`Conduct for ${r.name}`}
+                    value={r.conduct ?? ""}
+                    onChange={(e) => edit(r.id, { conduct: e.target.value || null })}
+                    options={[{ value: "", label: "Conduct…" }, ...CONDUCT_GRADES.map((g) => ({ value: g, label: g }))]}
+                  />
+                  <Input aria-label={`Remark for ${r.name}`} value={r.remark ?? ""} maxLength={500} placeholder="A sentence for the report card" onChange={(e) => edit(r.id, { remark: e.target.value })} />
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-secondary sm:pt-2">{r.conduct ?? "—"}</p>
+                  <p className="text-sm text-foreground sm:pt-2">{r.remark ?? <span className="text-muted-foreground">No remark</span>}</p>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function ReportCards({
   exam,
   groups,
@@ -474,8 +564,10 @@ function ReportCards({
   studentId: string;
   onChange: (p: { section?: string; student?: string }) => void;
 }) {
-  const { currentSchool } = useAuth();
+  const { currentSchool, schoolId } = useAuth();
   const { results, bands } = useResults(exam.id, sectionId);
+  const remarks = useQuery({ queryKey: ["exam-remarks", schoolId, exam.id, sectionId], queryFn: () => examsApi.remarks(exam.id, sectionId) });
+  const notes = new Map((remarks.data?.students ?? []).map((s) => [s.id, s]));
   const [printing, setPrinting] = usePrint();
   const [downloading, setDownloading] = useState(false);
   const data = results.data;
@@ -497,6 +589,7 @@ function ReportCards({
         subjects={data.subjects}
         result={r}
         bands={bands}
+        teacherNote={notes.get(r.student.id)}
       />
     );
 

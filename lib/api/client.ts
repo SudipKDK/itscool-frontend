@@ -21,13 +21,13 @@ const FRIENDLY: Record<string, string> = {
 
 export class ApiError extends Error {
   fields: Record<string, string> = {};
+  status: number;
+  code: string;
 
-  constructor(
-    public status: number,
-    public code: string,
-    message: string
-  ) {
+  constructor(status: number, code: string, message: string) {
     super(FRIENDLY[code] ?? message);
+    this.status = status;
+    this.code = code;
     this.name = "ApiError";
     if (code !== "VALIDATION_ERROR") return;
 
@@ -37,10 +37,13 @@ export class ApiError extends Error {
       if (m) this.fields[m[1]!.split(".").pop()!] = m[2]!;
       else general.push(part);
     }
-    const labelled = Object.entries(this.fields).map(
-      ([k, v]) => `${k.replace(/([A-Z])/g, " $1").toLowerCase()}: ${v}`
-    );
-    this.message = [...general, ...labelled].join(". ") || "Please check the form fields.";
+    // "endDate" -> "End date: …", or just the message when it already names the field.
+    const labelled = Object.entries(this.fields).map(([k, v]) => {
+      const label = k.replace(/([A-Z])/g, " $1").toLowerCase();
+      return v.toLowerCase().includes(label) ? v : `${label[0]!.toUpperCase()}${label.slice(1)}: ${v}`;
+    });
+    const parts = [...general, ...labelled].map((m) => m.replace(/\.$/, ""));
+    this.message = parts.length ? `${parts.join(". ")}.` : "Please check the form fields.";
   }
 }
 

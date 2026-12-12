@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -21,7 +21,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useAuth, type UserSchool } from "@/lib/auth";
-import { authApi, schoolsApi } from "@/lib/api";
+import { authApi, schoolsApi, studentsApi } from "@/lib/api";
 import { schoolNameSchema } from "@/lib/schemas";
 import { accentCss, isHexColor } from "@/lib/theme";
 import { useUnreadCounts } from "@/lib/unread";
@@ -144,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-surface/90 px-3 backdrop-blur-sm sm:gap-3 sm:px-6">
-            <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setMobileOpenPath(pathname)} aria-label="Open navigation">
+            <Button variant="ghost" size="icon-sm" className="max-sm:size-10 lg:hidden" onClick={() => setMobileOpenPath(pathname)} aria-label="Open navigation">
               <Menu className="h-5 w-5" />
             </Button>
 
@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex h-8 items-center gap-2 rounded-md border border-border bg-canvas px-2.5 text-sm text-muted-foreground shadow-2xs transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-56"
+              className="flex h-8 items-center gap-2 rounded-md border border-border bg-canvas px-2.5 text-sm max-sm:size-10 max-sm:justify-center max-sm:px-0 text-muted-foreground shadow-2xs transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-56"
               aria-label="Search (Ctrl K)"
               aria-keyshortcuts="Control+K Meta+K"
             >
@@ -169,10 +169,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             {schoolId && can("school.read") && (
-              <Button asChild variant="ghost" size="icon-sm" className="relative">
+              <Button asChild variant="ghost" size="icon-sm" className="relative max-sm:size-10">
                 <Link href="/notifications" aria-label={unread.notifications ? `Notifications, ${unread.notifications} unread` : "Notifications"}>
                   <Bell className="h-4 w-4" />
-                  {unread.notifications > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden />}
+                  {unread.notifications > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-2xs font-medium leading-4 text-on-primary" aria-hidden>
+                      {unread.notifications > 9 ? "9+" : unread.notifications}
+                    </span>
+                  )}
                 </Link>
               </Button>
             )}
@@ -372,22 +376,27 @@ function SchoolSwitcher({ onCreateSchool }: { onCreateSchool: () => void }) {
 }
 
 function ProfileMenu({ onCreateSchool, onLogout }: { onCreateSchool: () => void; onLogout: () => void }) {
-  const { me, currentSchool, superAdmin } = useAuth();
+  const { me, currentSchool, superAdmin, schoolId, rolesInSchool } = useAuth();
+  // Students see their own name, not their login email (same query as the portal's).
+  const isStudent = rolesInSchool.includes("STUDENT");
+  const student = useQuery({ queryKey: ["student-me", schoolId], enabled: isStudent, queryFn: () => studentsApi.me() });
   if (!me) return null;
+  const name = isStudent && student.data ? `${student.data.firstName} ${student.data.lastName}` : me.email;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-2xs font-medium text-primary transition-shadow duration-150 hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft max-sm:size-10 text-2xs font-medium text-primary transition-shadow duration-150 hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           aria-label="Account menu"
         >
-          {getInitials(me.email)}
+          {getInitials(name)}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuLabel className="font-normal">
-          <div className="truncate text-sm font-medium text-foreground">{me.email}</div>
+          <div className="truncate text-sm font-medium text-foreground">{name}</div>
+          {name !== me.email && <div className="truncate text-2xs text-muted-foreground">{me.email}</div>}
           <div className="text-2xs text-muted-foreground">
             {superAdmin ? "Super admin" : currentSchool?.roles.map(roleLabel).join(", ") ?? "Member"}
             {!me.emailVerified && " · email not verified"}

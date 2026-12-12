@@ -17,6 +17,7 @@ import {
   Input,
   NativeSelect,
 } from "@/components/ui";
+import { humanize } from "@/lib/utils";
 
 export function EditSectionDialog({
   section,
@@ -223,6 +224,7 @@ export function PromoteDialog({
             <NativeSelect
               value={toSectionId}
               onChange={(e) => setToSectionId(e.target.value)}
+              placeholder={sections.length ? undefined : "No sections in a later year yet"}
               options={sections.map((s) => ({
                 value: s.id,
                 label: `${s.grade.name} – ${s.name} (${s.academicYear.name})`,
@@ -313,7 +315,7 @@ export function EditEnrollmentDialog({
             <NativeSelect
               value={status}
               onChange={(e) => setStatus(e.target.value as EnrollmentStatus)}
-              options={ENROLLMENT_STATUSES.map((s) => ({ value: s, label: s }))}
+              options={ENROLLMENT_STATUSES.map((s) => ({ value: s, label: humanize(s) }))}
             />
           </FormField>
           <DialogFooter>

@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { Bell, Check, CheckCheck } from "lucide-react";
 import { commsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatRelative } from "@/lib/dates";
+import { formatDate, formatRelative } from "@/lib/dates";
+import type { AppNotification } from "@/lib/types";
 import { useInvalidateUnread } from "@/lib/unread";
 import {
   Badge,
@@ -22,6 +23,32 @@ import {
   PaginationBar,
 } from "@/components/ui";
 import { RequirePermission } from "@/components/layout/RouteGuard";
+
+// Which portal page each family notification opens (?child= picks the student for guardians).
+const PORTAL_PAGE: Record<string, string> = {
+  "assignment.created": "homework",
+  "submission.graded": "homework",
+  "submission.returned": "homework",
+  "exam.published": "results",
+  "student.absent": "attendance",
+  "invoice.issued": "fees",
+  "invoice.reminder": "fees",
+  "payment.received": "fees",
+};
+const LINK_LABEL: Record<string, string> = { homework: "Open homework", results: "See results", attendance: "See attendance", fees: "See fees" };
+
+function linkFor(n: AppNotification): { href: string; label: string } | null {
+  if (n.type === "message.sent" && n.data?.threadId) return { href: `/messages?thread=${n.data.threadId}`, label: "Open conversation" };
+  // Teachers: a hand-in opens the homework's grading page.
+  if (n.type === "submission.received" && n.data?.assignmentId) return { href: `/assignments/${n.data.assignmentId}`, label: "Open hand-ins" };
+  if (n.type === "absence.requested") return { href: "/attendance?tab=requests", label: "Answer it" };
+  if (n.type === "absence.decided") return { href: "/dashboard", label: "Open portal" };
+  const page = PORTAL_PAGE[n.type];
+  return page && n.data?.studentId ? { href: `/my/${page}?child=${n.data.studentId}`, label: LINK_LABEL[page]! } : null;
+}
+
+/** Dates are written into the text as 2026-12-07; show them in the reader's calendar (AD or BS). */
+const localDates = (text: string) => text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => formatDate(d));
 
 export default function NotificationsPage() {
   return (
@@ -169,10 +196,14 @@ function NotificationsContent() {
                     {!n.readAt && <Badge variant="primary">New</Badge>}
                     <span className="text-xs text-muted-foreground">{formatRelative(n.createdAt)}</span>
                   </div>
-                  <p className="text-sm text-secondary">{n.body}</p>
-                  {n.type === "message.sent" && n.data?.threadId && (
-                    <Link href={`/messages?thread=${n.data.threadId}`} className="inline-block text-sm font-medium text-primary hover:underline">
-                      Open conversation
+                  <p className="text-sm text-secondary">{localDates(n.body)}</p>
+                  {linkFor(n) && (
+                    <Link
+                      href={linkFor(n)!.href}
+                      onClick={() => !n.readAt && markRead.mutate(n.id)}
+                      className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-0"
+                    >
+                      {linkFor(n)!.label}
                     </Link>
                   )}
                 </div>

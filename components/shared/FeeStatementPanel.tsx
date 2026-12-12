@@ -59,7 +59,7 @@ export function FeeStatementPanel({ studentId }: { studentId: string }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     <CardTitle className="tabular-nums">{inv.number}</CardTitle>
                     <span className="text-sm font-medium text-foreground">· {inv.title}</span>
-                    <Badge variant={statusBadgeVariant(inv.status)}>{inv.status}</Badge>
+                    <Badge variant={statusBadgeVariant(inv.status)}>{humanize(inv.status)}</Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {inv.academicYear.name} · Issued {formatDate(inv.issuedAt)} · Due {formatDate(inv.dueDate)}

@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
 import type { StudentAssignment } from "@/lib/types";
 import {
+  AlertBanner,
   Badge,
   Button,
   Card,
@@ -30,6 +31,7 @@ import {
   statusBadgeVariant,
 } from "@/components/ui";
 import { DocumentChips } from "./DocumentsPanel";
+import { humanize } from "@/lib/utils";
 
 const submitSchema = z.object({
   body: z.string().trim().min(1, "Write your answer or summarize attached work").max(20_000),
@@ -39,6 +41,9 @@ const submitSchema = z.object({
     .refine((v) => !v || /^https?:\/\//i.test(v), "Link must start with http:// or https://")
     .optional(),
 });
+
+/** An on-time hand-in that would turn late if changed now (an unchanged save keeps its time). */
+const turnsLate = (a: StudentAssignment) => !!a.submission && !a.submission.late && Date.parse(a.dueAt) < Date.now();
 
 export function HomeworkPanel({ studentId, canSubmit }: { studentId: string; canSubmit: boolean }) {
   const { schoolId } = useAuth();
@@ -73,7 +78,7 @@ export function HomeworkPanel({ studentId, canSubmit }: { studentId: string; can
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-sm font-medium text-foreground">{a.title}</h4>
-                    <Badge variant={statusBadgeVariant(a.status)}>{a.status}</Badge>
+                    <Badge variant={statusBadgeVariant(a.status)}>{humanize(a.status)}</Badge>
                     {a.submission?.late && <Badge variant="warning">Late</Badge>}
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -85,7 +90,7 @@ export function HomeworkPanel({ studentId, canSubmit }: { studentId: string; can
 
                 {canSubmit && !a.submission?.gradedAt && (
                   <Button size="xs" variant={a.submission ? "outline" : "primary"} onClick={() => setSelected(a)}>
-                    {a.submission ? "Edit submission" : "Submit work"}
+                    {!a.submission ? "Submit work" : turnsLate(a) ? "Resubmit (will be late)" : "Edit submission"}
                   </Button>
                 )}
               </div>
@@ -197,6 +202,7 @@ function SubmitAssignmentDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const late = turnsLate(assignment);
   const existingFiles = assignment.submission?.documents.length ?? 0;
   const remainingSlots = Math.max(0, 5 - existingFiles - files.length);
 
@@ -209,6 +215,11 @@ function SubmitAssignmentDialog({
             Due {formatDateTime(assignment.dueAt)}. Submissions after the due date are accepted and marked late.
           </DialogDescription>
         </DialogHeader>
+        {late && (
+          <AlertBanner tone="warning" title="Changing this now marks it late">
+            You handed this in on time. If you save changes, your work is marked late with today&apos;s time. Attaching more files keeps it on time.
+          </AlertBanner>
+        )}
         <form onSubmit={form.handleSubmit((v) => submit.mutate(v))} className="space-y-4">
           <FormField label="Your answer / notes" required error={form.formState.errors.body?.message}>
             <Textarea rows={4} placeholder="Write your response or describe attached files…" {...form.register("body")} />
@@ -254,6 +265,7 @@ function SubmitAssignmentDialog({
                     <button
                       type="button"
                       onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label={`Remove ${f.name}`}
                       className="text-muted-foreground hover:text-danger"
                     >
                       ×
@@ -269,7 +281,7 @@ function SubmitAssignmentDialog({
               Cancel
             </Button>
             <Button type="submit" loading={submit.isPending}>
-              Save submission
+              {late ? "Save and mark late" : "Save submission"}
             </Button>
           </DialogFooter>
         </form>

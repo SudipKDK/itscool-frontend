@@ -22,7 +22,7 @@ export function SchoolDay({ date, onDate }: { date: string; onDate: (d: string) 
         <Input type="date" value={date} max={todayIso()} onChange={(e) => e.target.value && onDate(e.target.value)} className="w-44" />
       </label>
       <div className="grid gap-6 lg:grid-cols-3">
-        <AttendanceTodayPanel query={daily} canTake={can("attendance.create")} className="lg:col-span-2" title={`Registers ${day}`} />
+        <AttendanceTodayPanel query={daily} canTake={can("attendance.create")} className="lg:col-span-2" title={`Registers ${day}`} date={isToday ? undefined : date} />
         <AbsenteesPanel query={absentees} anySubmitted={(daily.data ?? []).some((r) => r.status === "SUBMITTED")} title={`Absent ${day}`} />
       </div>
     </div>

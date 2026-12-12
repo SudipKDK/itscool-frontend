@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui";
 import { RegisterView } from "./RegisterView";
 import { SchoolDay } from "./SchoolDay";
 import { SectionReport } from "./SectionReport";
+import { AbsenceRequestsPanel } from "./AbsenceRequests";
 
 const DEFAULTS = { tab: "", section: "", date: "", range: "30", from: "", to: "" };
 
@@ -31,6 +32,7 @@ export function AttendancePage() {
     { value: "register", label: "Take attendance", show: can("attendance.create") },
     { value: "school", label: "Whole school", show: admin },
     { value: "report", label: "Class report", show: can("attendance.list") },
+    { value: "requests", label: "Absence requests", show: can("attendance.update") },
   ].filter((t) => t.show);
   const tab = tabs.some((t) => t.value === url.tab) ? url.tab : tabs[0]?.value ?? "register";
 
@@ -65,6 +67,9 @@ export function AttendancePage() {
             <SchoolDay date={date} onDate={(d) => setUrl({ date: d === todayIso() ? "" : d })} />
           </TabsContent>
         )}
+        <TabsContent value="requests">
+          <AbsenceRequestsPanel />
+        </TabsContent>
         <TabsContent value="report">
           <SectionReport
             sections={sections}

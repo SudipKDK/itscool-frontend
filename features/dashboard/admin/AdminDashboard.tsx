@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api/client";
 import { attendanceRate, sumCounts } from "@/lib/attendance";
 import { useAuth } from "@/lib/auth";
 import { todayIso } from "@/lib/dates";
-import { formatLongDate, formatNumber, formatRate } from "@/lib/format";
+import { formatLongDate, formatNumber, formatRate, plural } from "@/lib/format";
 import { nprWhole } from "@/lib/money";
 import { Button, ErrorState, StatCard } from "@/components/ui";
 import { SetupChecklist, type SetupStep } from "./SetupChecklist";
@@ -71,7 +71,17 @@ export function AdminDashboard() {
     { key: "year", title: "Create this academic year", body: "Name the year and its dates, then mark it current.", href: "/setup", done: !!ov, allowed: can("academicYear.create") },
     { key: "sections", title: "Add classes and sections", body: "Grades like Class 8, split into sections like 8A and 8B.", href: "/sections", done: (ov?.people.sections ?? 0) > 0, allowed: can("classroom.create") },
     { key: "staff", title: "Add your staff", body: "Teachers can then be assigned to subjects and registers.", href: "/teachers", done: (ov?.people.teachers ?? 0) > 0, allowed: can("teacher.create") },
+    {
+      key: "teachers-assigned",
+      title: "Give every subject a teacher",
+      body: `${plural(ov?.setup?.subjectsWithoutTeacher ?? 0, "subject")} in this year's sections ${ov?.setup?.subjectsWithoutTeacher === 1 ? "has" : "have"} no teacher, so no one can set homework or enter marks for ${ov?.setup?.subjectsWithoutTeacher === 1 ? "it" : "them"}. Open a section to assign one.`,
+      href: "/sections",
+      done: (ov?.people.sections ?? 0) > 0 && (ov?.setup?.subjectsWithoutTeacher ?? 0) === 0,
+      allowed: can("classroom.update"),
+    },
+    { key: "periods", title: "Set the school day's periods", body: "The bell times lessons are booked into, like 10:00–10:45.", href: "/setup", done: (ov?.setup?.periods ?? 1) > 0, allowed: can("classroom.create") },
     { key: "students", title: "Admit students", body: "Enrol students into sections, with their guardians.", href: "/students", done: (ov?.people.students ?? 0) > 0, allowed: can("student.create") },
+    { key: "scale", title: "Set the grading scale", body: "The bands results and report cards use, down to 0%.", href: "/setup", done: (ov?.setup?.gradeBands ?? 1) > 0, allowed: can("grade.publish") },
     { key: "fees", title: "Set up fees", body: "Fee categories and a price list per grade, in NPR.", href: "/finance/setup", done: (structures.data?.length ?? 0) > 0, allowed: can("fee.create") },
   ];
   const checklistReady = canReports && (noYear || (!!ov && !structures.isLoading));
@@ -136,7 +146,7 @@ export function AdminDashboard() {
                 label="Active students"
                 loading={overview.isLoading}
                 value={ov ? formatNumber(ov.people.students) : "—"}
-                hint={ov ? `${formatNumber(ov.people.sections)} sections · ${formatNumber(ov.people.teachers)} teachers` : undefined}
+                hint={ov ? `${plural(ov.people.sections, "section")} · ${plural(ov.people.teachers, "teacher")}` : undefined}
               />
             </>
           )}

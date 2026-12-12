@@ -188,7 +188,8 @@ export function MarksEntry() {
         {!locked && (
           <p className="flex items-start gap-2 border-b border-border bg-muted/50 px-4 py-2 text-xs text-secondary">
             <Keyboard className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>
+            <span className="sm:hidden">Type a mark, or tap <b className="font-medium">AB</b> for a student who was absent.</span>
+            <span className="hidden sm:inline">
               Type a mark or <b className="font-medium">AB</b> for absent. <b className="font-medium">Enter</b> or ↓ goes down, ↑ goes up, <b className="font-medium">Esc</b> undoes a cell,{" "}
               <b className="font-medium">Ctrl+S</b> saves. Paste a column from Excel to fill down.
             </span>
@@ -230,6 +231,7 @@ export function MarksEntry() {
                         )}
                       </td>
                       <td className="px-2 py-1.5">
+                        <div className="flex items-center">
                         {cellLocked ? (
                           <span className={cn("block px-2 tabular-nums", r.value === null ? "text-danger" : typeof r.value === "number" && r.value < pass ? "text-warning" : "text-foreground")}>
                             {r.cell.mark || "—"}
@@ -251,6 +253,22 @@ export function MarksEntry() {
                             className={cn("h-9 w-24 text-right font-medium tabular-nums", r.value === null && "uppercase text-danger", typeof r.value === "number" && r.value < pass && "text-warning")}
                           />
                         )}
+                        {/* A phone's number keypad has no letters, so absent gets its own button there. */}
+                        {!cellLocked && (
+                          <button
+                            type="button"
+                            onClick={() => setCell(r.st, { mark: r.value === null ? "" : "AB" })}
+                            aria-pressed={r.value === null}
+                            aria-label={`${r.st.name}: ${r.value === null ? "not absent" : "mark absent"}`}
+                            className={cn(
+                              "ml-2 inline-flex h-9 min-w-11 items-center justify-center rounded-md border px-2 text-xs font-medium sm:hidden",
+                              r.value === null ? "border-danger bg-danger-soft text-danger" : "border-border text-secondary"
+                            )}
+                          >
+                            AB
+                          </button>
+                        )}
+                        </div>
                       </td>
                       <td className="hidden px-4 text-sm sm:table-cell">
                         {r.value === null ? (

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { academicApi } from "@/lib/api";
 import {
   Button,
@@ -40,12 +40,18 @@ export function RoomsTab({
 }) {
   const [name, setName] = useState("");
   const [capacity, setCapacity] = useState("");
+  // The same form adds a room or, after the pencil on a row, edits that one.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const reset = () => {
+    setEditingId(null);
+    setName("");
+    setCapacity("");
+  };
   const create = useMutation({
-    mutationFn: () => academicApi.createRoom({ name, capacity: capacity ? Number(capacity) : null }),
+    mutationFn: () => (editingId ? academicApi.updateRoom(editingId, { name, capacity: capacity ? Number(capacity) : null }) : academicApi.createRoom({ name, capacity: capacity ? Number(capacity) : null })),
     onSuccess: () => {
-      toast.success("Room added");
-      setName("");
-      setCapacity("");
+      toast.success(editingId ? "Changes saved" : "Room added");
+      reset();
       onRefresh();
     },
     onError: (err: Error) => toast.error(err.message),
@@ -55,7 +61,7 @@ export function RoomsTab({
     <div className="grid gap-6 lg:grid-cols-3">
       <Card className="h-fit">
         <CardHeader>
-          <CardTitle>Add room</CardTitle>
+          <CardTitle>{editingId ? "Edit room" : "Add room"}</CardTitle>
         </CardHeader>
         <CardContent>
           <form
@@ -72,9 +78,20 @@ export function RoomsTab({
               <Input type="number" min={1} max={1000} value={capacity} onChange={(e) => setCapacity(e.target.value)} placeholder="40" />
             </FormField>
             <Button type="submit" className="w-full" loading={create.isPending}>
-              <Plus className="h-4 w-4" />
-              Add room
+              {editingId ? (
+                "Save changes"
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  Add room
+                </>
+              )}
             </Button>
+            {editingId && (
+              <Button type="button" variant="ghost" className="w-full" onClick={reset}>
+                Cancel
+              </Button>
+            )}
           </form>
         </CardContent>
       </Card>
@@ -106,6 +123,19 @@ export function RoomsTab({
                     <TableCell className="text-right tabular-nums">{r.capacity ?? "—"}</TableCell>
                     <TableCell className="text-right">
                       <Button
+                        aria-label={`Edit ${r.name}`}
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingId(r.id);
+                          setName(r.name);
+                          setCapacity(r.capacity?.toString() ?? "");
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        aria-label={`Delete ${r.name}`}
                         size="xs"
                         variant="ghost"
                         className="text-danger hover:bg-danger-soft"

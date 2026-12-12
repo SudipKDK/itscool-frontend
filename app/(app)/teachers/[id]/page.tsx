@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { teachersApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate, toInputDate } from "@/lib/dates";
+import { teacherName } from "@/lib/format";
+import { Detail } from "@/components/shared/Detail";
 import type { TeacherDetail } from "@/lib/types";
 import {
   Badge,
@@ -56,11 +58,11 @@ function TeacherDetailContent() {
         breadcrumb={<Link href="/teachers" className="hover:text-primary">← All teachers</Link>}
         title={
           <span className="flex items-center gap-2.5 flex-wrap">
-            <span>{t.user.email}</span>
+            <span>{teacherName(t)}</span>
             <Badge variant={t.isActive ? "success" : "neutral"}>{t.isActive ? "Active" : "Inactive"}</Badge>
           </span>
         }
-        subtitle={[t.employeeId && `ID ${t.employeeId}`, t.designation, `Joined ${formatDate(t.joinedAt)}`].filter(Boolean).join(" · ")}
+        subtitle={[teacherName(t) !== t.user.email && t.user.email, t.employeeId && `ID ${t.employeeId}`, t.designation, `Joined ${formatDate(t.joinedAt)}`].filter(Boolean).join(" · ")}
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -132,6 +134,10 @@ function EditTeacherCard({
   const [designation, setDesignation] = useState(teacher.designation ?? "");
   const [joinedAt, setJoinedAt] = useState(toInputDate(teacher.joinedAt));
   const [isActive, setIsActive] = useState(teacher.isActive);
+  const [firstName, setFirstName] = useState(teacher.firstName ?? "");
+  const [lastName, setLastName] = useState(teacher.lastName ?? "");
+  const [phone, setPhone] = useState(teacher.phone ?? "");
+  const [qualifications, setQualifications] = useState(teacher.qualifications ?? "");
 
   const save = useMutation({
     mutationFn: () =>
@@ -140,6 +146,10 @@ function EditTeacherCard({
         designation: designation.trim() || null,
         joinedAt,
         isActive,
+        firstName: firstName.trim() || null,
+        lastName: lastName.trim() || null,
+        phone: phone.trim() || null,
+        qualifications: qualifications.trim() || null,
       }),
     onSuccess: () => {
       toast.success("Teacher profile updated");
@@ -154,6 +164,19 @@ function EditTeacherCard({
         <CardTitle>Teacher profile</CardTitle>
       </CardHeader>
       <CardContent>
+        {!canEdit ? (
+          // Read-only for those who can't edit: plain text, not greyed-out boxes.
+          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <Detail label="Name" value={[teacher.firstName, teacher.lastName].filter(Boolean).join(" ") || "Not given"} />
+            <Detail label="Email" value={teacher.user.email} />
+            <Detail label="Phone" value={teacher.phone ?? "Not given"} />
+            <Detail label="Designation" value={teacher.designation ?? "Not set"} />
+            <Detail label="Qualifications" value={teacher.qualifications ?? "Not given"} />
+            <Detail label="Employee ID" value={teacher.employeeId ?? "Not set"} mono={!!teacher.employeeId} />
+            <Detail label="Joined" value={formatDate(teacher.joinedAt)} />
+            <Detail label="Status" value={teacher.isActive ? "Active" : "Inactive"} />
+          </dl>
+        ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -161,31 +184,44 @@ function EditTeacherCard({
           }}
           className="space-y-4"
         >
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="First name">
+              <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+            </FormField>
+            <FormField label="Last name">
+              <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
+            </FormField>
+          </div>
+          <FormField label="Phone">
+            <Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+977 98…" />
+          </FormField>
+          <FormField label="Qualifications">
+            <Input value={qualifications} onChange={(e) => setQualifications(e.target.value)} placeholder="M.Ed. (Mathematics), TU" />
+          </FormField>
           <FormField label="Employee ID">
-            <Input value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} disabled={!canEdit} />
+            <Input value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} />
           </FormField>
           <FormField label="Designation">
-            <Input value={designation} onChange={(e) => setDesignation(e.target.value)} disabled={!canEdit} />
+            <Input value={designation} onChange={(e) => setDesignation(e.target.value)} />
           </FormField>
           <FormField label="Joined date">
-            <Input type="date" value={joinedAt} onChange={(e) => setJoinedAt(e.target.value)} disabled={!canEdit} />
+            <Input type="date" value={joinedAt} onChange={(e) => setJoinedAt(e.target.value)} />
           </FormField>
           <label className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
             <input
               type="checkbox"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              disabled={!canEdit}
+             
               className="h-4 w-4 accent-primary"
             />
             Active (deactivating revokes the TEACHER role)
           </label>
-          {canEdit && (
-            <Button type="submit" size="sm" loading={save.isPending}>
-              Save changes
-            </Button>
-          )}
+          <Button type="submit" size="sm" loading={save.isPending}>
+            Save changes
+          </Button>
         </form>
+        )}
       </CardContent>
     </Card>
   );

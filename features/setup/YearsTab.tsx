@@ -43,7 +43,10 @@ export function YearsTab({
   const [name, setName] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [isCurrent, setIsCurrent] = useState(true);
+  // Unticked by default once a year exists: a new year shouldn't silently replace the running one.
+  const [isCurrentChoice, setIsCurrent] = useState<boolean | null>(null);
+  const isCurrent = isCurrentChoice ?? years.length === 0;
+  const datesOutOfOrder = !!startDate && !!endDate && endDate <= startDate;
   const [termTarget, setTermTarget] = useState<AcademicYear | null>(null);
   const [termName, setTermName] = useState("");
   const [termStart, setTermStart] = useState("");
@@ -56,6 +59,7 @@ export function YearsTab({
       setName("");
       setStartDate("");
       setEndDate("");
+      setIsCurrent(null);
       onRefresh();
     },
     onError: (err: Error) => toast.error(err.message),
@@ -93,7 +97,7 @@ export function YearsTab({
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              createYear.mutate();
+              if (!datesOutOfOrder) createYear.mutate();
             }}
             className="space-y-4"
           >
@@ -104,7 +108,7 @@ export function YearsTab({
               <FormField label="Start date" required>
                 <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
               </FormField>
-              <FormField label="End date" required>
+              <FormField label="End date" required error={datesOutOfOrder ? "Must be after the start date" : undefined}>
                 <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
               </FormField>
             </div>
@@ -165,6 +169,7 @@ export function YearsTab({
                     Add term
                   </Button>
                   <Button
+                    aria-label={`Delete ${y.name}`}
                     size="xs"
                     variant="ghost"
                     className="text-danger hover:bg-danger-soft"
@@ -194,6 +199,7 @@ export function YearsTab({
                           </span>
                         </div>
                         <Button
+                          aria-label={`Delete ${t.name}`}
                           size="xs"
                           variant="ghost"
                           className="text-danger hover:bg-danger-soft"

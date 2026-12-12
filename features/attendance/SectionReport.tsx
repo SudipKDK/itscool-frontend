@@ -15,8 +15,12 @@ import { Button, ErrorState, Input, NativeSelect, StatCard } from "@/components/
 import { Panel } from "@/features/dashboard/admin/panels";
 import { CalendarHeatmap } from "./CalendarHeatmap";
 
-/** Below this, a student is flagged for follow-up. */
+/** Below this, a student is flagged for follow-up, once there are enough marked days to judge (same as Analytics). */
 const AT_RISK = 75;
+const MIN_DAYS = 5;
+const daysMarked = (c: Record<string, number | undefined>) => Object.values(c).reduce<number>((n, v) => n + (v ?? 0), 0);
+const isAtRisk = (s: { rate: number | null; counts: Record<string, number | undefined> }) =>
+  s.rate !== null && s.rate < AT_RISK && daysMarked(s.counts) >= MIN_DAYS;
 const RANGES = [
   { value: "30", label: "Last 30 days" },
   { value: "90", label: "Last 90 days" },
@@ -53,7 +57,7 @@ export function SectionReport({
   });
   const data = report.data;
   const overall = data ? attendanceRate(sumCounts(data.students.map((s) => s.counts))) : null;
-  const atRisk = data?.students.filter((s) => s.rate !== null && s.rate < AT_RISK) ?? [];
+  const atRisk = data?.students.filter(isAtRisk) ?? [];
   const section = sections.find((s) => s.id === sectionId);
 
   const exportCsv = (rows: Student[]) =>
@@ -106,7 +110,7 @@ export function SectionReport({
               label={`Below ${AT_RISK}%`}
               loading={report.isLoading}
               value={formatNumber(atRisk.length)}
-              hint={atRisk.length ? "Students to follow up with" : "No one at risk"}
+              hint={atRisk.length ? "Students to follow up with" : `No one at risk (needs ${MIN_DAYS}+ marked days)`}
               tone={atRisk.length ? "danger" : "default"}
               className="col-span-2 lg:col-span-1"
             />
@@ -159,7 +163,7 @@ export function SectionReport({
                   </thead>
                   <tbody className="divide-y divide-border">
                     {data.students.map((s) => {
-                      const risk = s.rate !== null && s.rate < AT_RISK;
+                      const risk = isAtRisk(s);
                       return (
                         <tr key={s.id} className="hover:bg-muted/50">
                           <td className="px-5 py-2.5">

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { KeyRound } from "lucide-react";
 import { guardiansApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { Detail } from "@/components/shared/Detail";
 import type { GuardianDetail } from "@/lib/types";
 import {
   Badge,
@@ -30,6 +31,7 @@ import {
   statusBadgeVariant,
 } from "@/components/ui";
 import { RequirePermission } from "@/components/layout/RouteGuard";
+import { humanize } from "@/lib/utils";
 
 export default function GuardianDetailPage() {
   return (
@@ -107,7 +109,7 @@ function GuardianDetailContent() {
                           {s.student.admissionNumber ? ` · Adm #${s.student.admissionNumber}` : ""}
                         </div>
                       </div>
-                      <Badge variant={statusBadgeVariant(s.student.status)}>{s.student.status}</Badge>
+                      <Badge variant={statusBadgeVariant(s.student.status)}>{humanize(s.student.status)}</Badge>
                     </div>
                   );
                 })}
@@ -174,6 +176,15 @@ function EditGuardianCard({
         </div>
       </CardHeader>
       <CardContent>
+        {!canEdit ? (
+          // Read-only for those who can't edit: plain text, not greyed-out boxes.
+          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            <Detail label="Name" value={`${guardian.firstName} ${guardian.lastName}`} />
+            <Detail label="Phone" value={guardian.phone ?? "Not given"} />
+            <Detail label="Email" value={guardian.email ?? "Not given"} />
+            <Detail label="Occupation" value={guardian.occupation ?? "Not given"} />
+          </dl>
+        ) : (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -183,39 +194,40 @@ function EditGuardianCard({
         >
           <div className="grid grid-cols-2 gap-3">
             <FormField label="First name" required>
-              <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} disabled={!canEdit} required />
+              <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
             </FormField>
             <FormField label="Last name" required>
-              <Input value={lastName} onChange={(e) => setLastName(e.target.value)} disabled={!canEdit} required />
+              <Input value={lastName} onChange={(e) => setLastName(e.target.value)} required />
             </FormField>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Phone">
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!canEdit} />
+              <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
             </FormField>
             <FormField label="Email">
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!canEdit} />
+              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </FormField>
           </div>
           <FormField label="Occupation">
-            <Input value={occupation} onChange={(e) => setOccupation(e.target.value)} disabled={!canEdit} />
+            <Input value={occupation} onChange={(e) => setOccupation(e.target.value)} />
           </FormField>
           <div className="space-y-2 text-xs">
             <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={notifyEmail} onChange={(e) => setNotifyEmail(e.target.checked)} disabled={!canEdit} className="h-4 w-4 accent-primary" />
+              {/* No address, no emails: shown off so nobody thinks alerts are going out. */}
+              <input type="checkbox" checked={notifyEmail && !!email.trim()} onChange={(e) => setNotifyEmail(e.target.checked)} disabled={!email.trim()} className="h-4 w-4 accent-primary" />
               Send absence, exam &amp; billing emails
+              {!email.trim() && <span className="text-muted-foreground">(add an email first)</span>}
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={notifyInApp} onChange={(e) => setNotifyInApp(e.target.checked)} disabled={!canEdit} className="h-4 w-4 accent-primary" />
+              <input type="checkbox" checked={notifyInApp} onChange={(e) => setNotifyInApp(e.target.checked)} className="h-4 w-4 accent-primary" />
               Show in-app notifications
             </label>
           </div>
-          {canEdit && (
-            <Button type="submit" size="sm" loading={save.isPending}>
-              Save profile
-            </Button>
-          )}
+          <Button type="submit" size="sm" loading={save.isPending}>
+            Save profile
+          </Button>
         </form>
+        )}
       </CardContent>
     </Card>
   );

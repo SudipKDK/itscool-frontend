@@ -55,3 +55,10 @@ Thumbs.db
 .claude/
 CLAUDE.md
 AGENTS.md
+
+# playwright
+/test-results/
+/playwright-report/
+
+# backend checkout used by CI e2e
+/.backend/

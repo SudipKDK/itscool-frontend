@@ -10,6 +10,8 @@ ENV API_URL=$API_URL NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:24-alpine
+# The server only needs node; the bundled package managers carry their own CVEs (npm's tar/glob/minimatch).
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./

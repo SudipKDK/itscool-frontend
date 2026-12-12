@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, MessageSquare, PenSquare, Send } from "lucide-react";
-import { guardiansApi, messagesApi, studentsApi } from "@/lib/api";
+import { ArrowLeft, MessageSquare, PenSquare, Send, Users } from "lucide-react";
+import { academicApi, guardiansApi, messagesApi, studentsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatRelative } from "@/lib/dates";
 import { useInvalidateUnread } from "@/lib/unread";
 import { useUrlState } from "@/lib/useUrlState";
 import { cn, getInitials } from "@/lib/utils";
-import type { MessageThreadSummary } from "@/lib/types";
+import type { MessageThreadSummary, Section } from "@/lib/types";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, ErrorState, FormField, NativeSelect, PageHeader, TableSkeleton, Textarea } from "@/components/ui";
 import { StudentPicker, type PickedStudent } from "@/features/services/StudentPicker";
 
@@ -21,12 +21,17 @@ const counterpart = (t: Pick<MessageThreadSummary, "side" | "guardian" | "studen
 const about = (t: Pick<MessageThreadSummary, "student">) => `${t.student.name}${t.student.className ? ` · ${t.student.className}` : ""}`;
 
 export function Messages() {
-  const { schoolId, can } = useAuth();
+  const { schoolId, can, me, rolesInSchool } = useAuth();
   const qc = useQueryClient();
   const invalidateUnread = useInvalidateUnread();
   const [url, setUrl] = useUrlState(DEFAULTS);
   const openId = url.thread || null;
   const [starting, setStarting] = useState(false);
+  const [broadcasting, setBroadcasting] = useState(false);
+  // Class teachers (and admins) can write to every family in a class at once.
+  const isAdmin = rolesInSchool.includes("SCHOOL_ADMIN");
+  const sections = useQuery({ queryKey: ["sections", schoolId], enabled: can("message.send") && (isAdmin || rolesInSchool.includes("TEACHER")), queryFn: () => academicApi.listSections() });
+  const classes = (sections.data ?? []).filter((s) => s.academicYear.isCurrent && (isAdmin || s.classTeacher?.user.id === me?.id));
 
   const threads = useQuery({ queryKey: ["message-threads", schoolId], queryFn: () => messagesApi.threads(), refetchInterval: 30_000 });
   const list = threads.data?.data ?? [];
@@ -38,10 +43,18 @@ export function Messages() {
         subtitle="Private conversations between staff and families about one child"
         actions={
           can("message.send") && (
-            <Button onClick={() => setStarting(true)}>
-              <PenSquare className="h-4 w-4" aria-hidden />
-              New message
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {classes.length > 0 && (
+                <Button variant="outline" onClick={() => setBroadcasting(true)}>
+                  <Users className="h-4 w-4" aria-hidden />
+                  Message a class
+                </Button>
+              )}
+              <Button onClick={() => setStarting(true)}>
+                <PenSquare className="h-4 w-4" aria-hidden />
+                New message
+              </Button>
+            </div>
           )
         }
       />
@@ -110,6 +123,16 @@ export function Messages() {
           onSent={(id) => {
             setStarting(false);
             setUrl({ thread: id });
+            void qc.invalidateQueries({ queryKey: ["message-threads", schoolId] });
+          }}
+        />
+      )}
+      {broadcasting && (
+        <MessageClass
+          classes={classes}
+          onClose={() => setBroadcasting(false)}
+          onSent={() => {
+            setBroadcasting(false);
             void qc.invalidateQueries({ queryKey: ["message-threads", schoolId] });
           }}
         />
@@ -216,10 +239,12 @@ function NewMessage({ onClose, onSent }: { onClose: () => void; onSent: (threadI
   const detail = useQuery({ queryKey: ["student", schoolId, student?.id], enabled: staff && !!student, queryFn: () => studentsApi.get(student!.id) });
   const family = useQuery({ queryKey: ["guardian-me", schoolId], enabled: !staff, queryFn: () => guardiansApi.me() });
   const guardians = detail.data?.guardians ?? [];
+  // Without a portal account or an email, a message has nowhere to go.
+  const reachable = (g: (typeof guardians)[number]) => !!g.guardian.userId || !!g.guardian.email;
   const children = family.data?.students ?? [];
 
   // The first guardian and child are preselected until someone picks another.
-  const guardianId = guardians.some((g) => g.guardian.id === pickedGuardian) ? pickedGuardian : (guardians[0]?.guardian.id ?? "");
+  const guardianId = guardians.some((g) => g.guardian.id === pickedGuardian && reachable(g)) ? pickedGuardian : (guardians.find(reachable)?.guardian.id ?? "");
   const childId = pickedChild || (children[0]?.student.id ?? "");
 
   const start = useMutation({
@@ -258,11 +283,19 @@ function NewMessage({ onClose, onSent }: { onClose: () => void; onSent: (threadI
                     Change
                   </Button>
                 </div>
-                <FormField label="To" required error={detail.data && !guardians.length ? "No guardian is on record for this student" : undefined}>
+                <FormField
+                  label="To"
+                  required
+                  error={detail.data && !guardians.length ? "No guardian is on record for this student" : detail.data && !guardians.some(reachable) ? "No guardian has an email or a portal account. Add one on the guardian's page first." : undefined}
+                >
                   <NativeSelect
                     value={guardianId}
                     onChange={(e) => setGuardianId(e.target.value)}
-                    options={guardians.map((g) => ({ value: g.guardian.id, label: `${g.guardian.firstName} ${g.guardian.lastName} (${g.relationship.toLowerCase()})${g.guardian.userId ? "" : " · email only"}` }))}
+                    options={guardians.map((g) => ({
+                      value: g.guardian.id,
+                      label: `${g.guardian.firstName} ${g.guardian.lastName} (${g.relationship.toLowerCase()})${g.guardian.userId ? "" : g.guardian.email ? " · email only" : " · no email or account"}`,
+                      disabled: !reachable(g),
+                    }))}
                   />
                 </FormField>
               </>
@@ -286,6 +319,56 @@ function NewMessage({ onClose, onSent }: { onClose: () => void; onSent: (threadI
             <Button type="submit" disabled={!ready} loading={start.isPending}>
               <Send className="h-4 w-4" aria-hidden />
               Send
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** One message to every family in a class; each family gets it in its own conversation, so replies stay private. */
+function MessageClass({ classes, onClose, onSent }: { classes: Section[]; onClose: () => void; onSent: () => void }) {
+  const sorted = [...classes].sort((a, b) => a.grade.level - b.grade.level || a.name.localeCompare(b.name));
+  const [sectionId, setSectionId] = useState(sorted.length === 1 ? sorted[0]!.id : "");
+  const [body, setBody] = useState("");
+  const send = useMutation({
+    mutationFn: () => messagesApi.broadcast(sectionId, body.trim()),
+    onSuccess: (r) => {
+      toast.success(`Sent to ${r.sent} ${r.sent === 1 ? "family" : "families"}${r.skipped ? `. ${r.skipped} guardian${r.skipped === 1 ? " has" : "s have"} no email or portal account and didn't get it.` : ""}`);
+      onSent();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const section = sorted.find((s) => s.id === sectionId);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !send.isPending && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Message a class</DialogTitle>
+          <DialogDescription>Each family gets it in their own conversation with the school, so replies stay private.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (sectionId && body.trim()) send.mutate();
+          }}
+        >
+          <FormField label="Class" required hint={section ? `The guardians of ${section._count.enrollments} students` : undefined}>
+            <NativeSelect value={sectionId} onChange={(e) => setSectionId(e.target.value)} placeholder="Choose a class" options={sorted.map((s) => ({ value: s.id, label: `${s.grade.name} – ${s.name}` }))} />
+          </FormField>
+          <FormField label="Message" required>
+            <Textarea value={body} onChange={(e) => setBody(e.target.value)} className="min-h-28" maxLength={2000} />
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={send.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={send.isPending} disabled={!sectionId || !body.trim()}>
+              <Send className="h-4 w-4" aria-hidden />
+              Send to all families
             </Button>
           </DialogFooter>
         </form>

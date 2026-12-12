@@ -1,5 +1,8 @@
 import {
   ArrowRightLeft,
+  Award,
+  CalendarCheck2,
+  FolderOpen,
   BarChart3,
   Bell,
   BookOpen,
@@ -51,6 +54,8 @@ export type NavItem = {
 export type NavGroup = { title: string; items: NavItem[] };
 
 const school = (permission: string) => (c: NavContext) => c.inSchool && c.can(permission);
+// Families (students, guardians): they can read their own records but never list the school's students.
+const family = (permission: string) => (c: NavContext) => school(permission)(c) && !c.can("student.list");
 const isTeacher = (c: NavContext) => c.inSchool && !c.can("user.list") && c.can("attendance.create");
 
 export const NAV: NavGroup[] = [
@@ -63,6 +68,17 @@ export const NAV: NavGroup[] = [
       { href: "/announcements", label: "Notices", icon: Megaphone, badge: "announcements", keywords: "announcements news circular", show: school("announcement.list") },
       { href: "/messages", label: "Messages", icon: MessageSquare, badge: "messages", keywords: "chat parents families conversation", show: school("message.read") },
       { href: "/templates", label: "Message templates", icon: FileText, keywords: "sms email wording alerts", show: school("template.read") },
+    ],
+  },
+  {
+    title: "My school",
+    items: [
+      { href: "/my/homework", label: "Homework", icon: FolderKanban, keywords: "assignments hand in submit", show: family("assignment.read") },
+      { href: "/my/results", label: "Results", icon: Award, keywords: "exams marks grades report card", show: family("grade.read") },
+      { href: "/my/attendance", label: "Attendance", icon: CalendarCheck2, keywords: "present absent days", show: family("attendance.read") },
+      { href: "/my/timetable", label: "Timetable", icon: CalendarClock, keywords: "schedule classes lessons week", show: family("timetable.read") },
+      { href: "/my/fees", label: "Fees", icon: Receipt, keywords: "invoices receipts pay balance", show: family("fee.read") },
+      { href: "/my/documents", label: "Documents", icon: FolderOpen, keywords: "certificates files", show: family("document.read") },
     ],
   },
   {
@@ -79,11 +95,11 @@ export const NAV: NavGroup[] = [
   {
     title: "People",
     items: [
-      { href: "/admissions", label: "Admissions", icon: UserPlus, keywords: "enquiry application new students intake", show: school("student.list") },
+      { href: "/admissions", label: "Admissions", icon: UserPlus, keywords: "enquiry application new students intake", show: school("admission.list") },
       { href: "/students", label: "Students", icon: GraduationCap, keywords: "pupils admission", show: school("student.list") },
       { href: "/guardians", label: "Guardians", icon: UsersRound, keywords: "parents family", show: school("guardian.list") },
       { href: "/teachers", label: "Staff", icon: UserCheck, keywords: "teachers employees", show: school("teacher.list") },
-      { href: "/enrollments", label: "Enrolments", icon: ArrowRightLeft, keywords: "enrollments transfer promote", show: school("enrollment.list") },
+      { href: "/enrollments", label: "Enrollments", icon: ArrowRightLeft, keywords: "enrollments transfer promote", show: school("enrollment.list") },
     ],
   },
   {

@@ -9,14 +9,17 @@ import { useUrlState } from "@/lib/useUrlState";
 import { LogoCard } from "@/features/settings/LogoCard";
 import { RolesMatrix } from "@/features/settings/RolesMatrix";
 import { HolidayCalendar } from "@/features/settings/HolidayCalendar";
+import { MyTeacherProfile } from "@/features/settings/MyTeacherProfile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { LogOut, MailCheck, Shield } from "lucide-react";
-import { authApi, schoolsApi } from "@/lib/api";
+import { authApi, schoolsApi, studentsApi } from "@/lib/api";
+import { describeClient } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateIn, formatDateTime, getCalendar, setCalendar, type Calendar } from "@/lib/dates";
+import { formatBsDay } from "@/lib/bs";
 import { changePasswordFormSchema, schoolNameSchema } from "@/lib/schemas";
 import type { z } from "zod";
 import {
@@ -31,6 +34,7 @@ import {
   ErrorState,
   FormField,
   Input,
+  NativeSelect,
   Tabs,
   TabsContent,
   TabsList,
@@ -43,8 +47,14 @@ import {
   TableRow,
 } from "@/components/ui";
 
+const FAILURE: Record<string, string> = { bad_password: "wrong password", unknown_email: "unknown email", locked: "account locked" };
+const LOOPBACK = new Set(["::1", "127.0.0.1", "::ffff:127.0.0.1"]);
+
 export default function SettingsPage() {
-  const { me, schoolId, currentSchool, can, reload, logout } = useAuth();
+  const { me, schoolId, currentSchool, can, reload, logout, rolesInSchool } = useAuth();
+  const isStudent = rolesInSchool.includes("STUDENT");
+  const student = useQuery({ queryKey: ["student-me", schoolId], enabled: isStudent, queryFn: () => studentsApi.me() });
+  const enrollment = student.data?.enrollments[0];
   const qc = useQueryClient();
   const [logoutAllOpen, setLogoutAllOpen] = useState(false);
   const [url, setUrl] = useUrlState({ tab: "account" });
@@ -122,9 +132,9 @@ export default function SettingsPage() {
           Settings
         </h1>
         <p className="mt-1 text-sm text-secondary">
-          Your account, and{" "}
-          {currentSchool ? `${currentSchool.name}'s` : "the school's"} profile,
-          roles and calendar.
+          {can("school.update")
+            ? `Your account, and ${currentSchool ? `${currentSchool.name}'s` : "the school's"} profile, roles and holidays.`
+            : "Your account, password and recent sign-ins."}
         </p>
       </header>
 
@@ -139,19 +149,23 @@ export default function SettingsPage() {
               <TabsTrigger value="roles">Roles and permissions</TabsTrigger>
             )}
             {schoolId && can("school.read") && (
-              <TabsTrigger value="calendar">Calendar</TabsTrigger>
+              <TabsTrigger value="calendar">Holidays</TabsTrigger>
             )}
           </TabsList>
         </div>
 
         <TabsContent value="account" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
+            <MyTeacherProfile />
             {/* Account */}
             <Card>
               <CardHeader>
                 <div>
-                  <CardTitle>Profile &amp; sessions</CardTitle>
-                  <CardDescription>{me?.email}</CardDescription>
+                  <CardTitle>{student.data ? `${student.data.firstName} ${student.data.lastName}` : "Profile & sessions"}</CardTitle>
+                  <CardDescription>
+                    {enrollment && `${enrollment.section.grade.name} – ${enrollment.section.name}${enrollment.rollNumber ? ` · Roll ${enrollment.rollNumber}` : ""} · `}
+                    {me?.email}
+                  </CardDescription>
                 </div>
                 <Badge variant={me?.emailVerified ? "success" : "warning"}>
                   {me?.emailVerified ? "Verified" : "Unverified"}
@@ -173,10 +187,10 @@ export default function SettingsPage() {
                 <div className="border-t border-border pt-4 flex items-center justify-between gap-3">
                   <div>
                     <div className="text-sm font-medium text-foreground">
-                      Active sessions
+                      Signed-in devices
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      Revoke all refresh tokens across every browser and device.
+                      Sign out on every browser and device, including this one.
                     </div>
                   </div>
                   <Button
@@ -185,8 +199,33 @@ export default function SettingsPage() {
                     onClick={() => setLogoutAllOpen(true)}
                   >
                     <LogOut className="h-3.5 w-3.5" />
-                    Sign out all
+                    Sign out everywhere
                   </Button>
+                </div>
+
+                <div className="border-t border-border pt-4 flex items-center justify-between gap-3">
+                  <div>
+                    <label htmlFor="calendar" className="text-sm font-medium text-foreground">
+                      Calendar
+                    </label>
+                    <div className="text-xs text-muted-foreground">
+                      How dates are shown to you in this browser. Today is {formatDateIn(new Date(), "d MMMM yyyy", "AD")} AD, {formatBsDay(new Date())} BS.
+                    </div>
+                  </div>
+                  <div className="w-44 shrink-0">
+                    <NativeSelect
+                      id="calendar"
+                      value={getCalendar()}
+                      onChange={(e) => {
+                        setCalendar(e.target.value as Calendar);
+                        window.location.reload(); // dates are formatted outside React state; a reload redraws them all
+                      }}
+                      options={[
+                        { value: "AD", label: "AD (Gregorian)" },
+                        { value: "BS", label: "BS (Bikram Sambat)" },
+                      ]}
+                    />
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -248,7 +287,7 @@ export default function SettingsPage() {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle>Recent Sign-In history</CardTitle>
+                <CardTitle>Recent sign-ins</CardTitle>
                 <CardDescription>
                   Last 20 sign-in attempts on your account.
                 </CardDescription>
@@ -270,9 +309,8 @@ export default function SettingsPage() {
                     <TableRow>
                       <TableHead>Time</TableHead>
                       <TableHead>Outcome</TableHead>
-                      <TableHead>Reason</TableHead>
-                      <TableHead>IP address</TableHead>
-                      <TableHead>Client</TableHead>
+                      <TableHead>Device</TableHead>
+                      <TableHead>Network address</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -283,20 +321,14 @@ export default function SettingsPage() {
                         </TableCell>
                         <TableCell>
                           <Badge variant={ev.success ? "success" : "danger"}>
-                            {ev.success ? "Success" : "Failed"}
+                            {ev.success ? "Signed in" : `Failed${ev.reason ? `: ${FAILURE[ev.reason] ?? ev.reason}` : ""}`}
                           </Badge>
                         </TableCell>
+                        <TableCell className="text-xs text-secondary" title={ev.userAgent ?? ""}>
+                          {describeClient(ev.userAgent)}
+                        </TableCell>
                         <TableCell className="text-xs text-secondary">
-                          {ev.reason ?? "—"}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-secondary">
-                          {ev.ipAddress ?? "—"}
-                        </TableCell>
-                        <TableCell
-                          className="max-w-xs truncate text-xs text-muted-foreground"
-                          title={ev.userAgent ?? ""}
-                        >
-                          {ev.userAgent ?? "—"}
+                          {!ev.ipAddress ? "—" : LOOPBACK.has(ev.ipAddress) ? "This computer" : <span className="font-mono">{ev.ipAddress}</span>}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -370,9 +402,9 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={logoutAllOpen}
         onOpenChange={setLogoutAllOpen}
-        title="Sign out from all devices?"
-        description="Every active session for your account will be invalidated immediately."
-        confirmLabel="Sign out all"
+        title="Sign out everywhere?"
+        description="You'll need to sign in again on every browser and device, including this one."
+        confirmLabel="Sign out everywhere"
         loading={logoutAll.isPending}
         onConfirm={() => logoutAll.mutate()}
       />

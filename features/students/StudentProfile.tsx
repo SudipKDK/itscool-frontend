@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { ArrowLeft, KeyRound, Pencil, Phone, Plus, Trash2, UserX } from "lucide-react";
 import { academicApi, api, attendanceApi, guardiansApi, studentsApi, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { usePageTitle } from "@/lib/usePageTitle";
+import { Detail } from "@/components/shared/Detail";
 import { daysAgoIso, formatDate, todayIso } from "@/lib/dates";
 import { formatRate } from "@/lib/format";
 import { nprWhole } from "@/lib/money";
@@ -63,6 +65,7 @@ export function StudentProfile() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["student", schoolId, id] });
 
   const student = useQuery({ queryKey: ["student", schoolId, id], queryFn: () => studentsApi.get(id) });
+  usePageTitle(student.data && studentName(student.data));
   // Same keys as the tab panels, so opening a tab reuses these instead of fetching again.
   const from = daysAgoIso(30);
   const to = todayIso();
@@ -223,8 +226,8 @@ export function StudentProfile() {
               <Detail label="Admission number" value={s.admissionNumber ?? "Not set"} mono={!!s.admissionNumber} />
               <Detail label="Date of birth" value={s.dateOfBirth ? formatDate(s.dateOfBirth, "d MMMM yyyy") : "Not set"} />
               <Detail label="Gender" value={s.gender ? humanize(s.gender) : "Not set"} />
-              <Detail label="Email" value={s.email ?? "None"} />
-              <Detail label="Portal login" value={s.userId ? "Linked, can sign in" : "Not set up"} />
+              <Detail label="Email" value={s.email ?? s.user?.email ?? "Not set"} />
+              <Detail label="Portal login" value={s.userId ? `Signs in as ${s.user?.email ?? "a linked account"}` : "Not set up"} />
             </dl>
           </Panel>
 
@@ -261,7 +264,7 @@ export function StudentProfile() {
           </Panel>
 
           <Panel
-            title="Enrolment history"
+            title="Enrollment history"
             className="lg:col-span-3"
             action={
               can("enrollment.create") && !current ? (
@@ -405,15 +408,6 @@ export function StudentProfile() {
         loading={unlinkGuardian.isPending}
         onConfirm={() => unlink && unlinkGuardian.mutate(unlink.id)}
       />
-    </div>
-  );
-}
-
-function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={mono ? "mt-0.5 font-mono text-sm text-foreground" : "mt-0.5 text-sm text-foreground"}>{value}</dd>
     </div>
   );
 }

@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, GraduationCap, Plus, Search, SearchX, UserCog, X } from "lucide-react";
+import { Download, FileUp, GraduationCap, Plus, Search, SearchX, UserCog, X } from "lucide-react";
 import { academicApi, reportsApi, studentsApi, type StudentSort } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useOpenFromUrl } from "@/lib/useOpenFromUrl";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { formatDate } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
@@ -29,6 +30,7 @@ import { CardCheckbox, DataTable, type ColumnVisibilityState, type RowSelectionS
 import { SavedViewsMenu, useStoredState } from "@/components/data-table/SavedViews";
 import { AdmitStudentDialog } from "./AdmitStudentDialog";
 import { BulkStatusDialog } from "./BulkStatusDialog";
+import { ImportStudentsDialog } from "./ImportStudentsDialog";
 import { Avatar, DEFAULT_HIDDEN, SORTABLE, studentClass, studentColumns, studentName, type StudentRow } from "./columns";
 
 const DEFAULTS = { q: "", status: "", grade: "", section: "", sort: "name", order: "asc", page: "1", size: "20" };
@@ -51,7 +53,8 @@ export function StudentsList() {
   const router = useRouter();
   const qc = useQueryClient();
   const [url, setUrl, queryString] = useUrlState(DEFAULTS);
-  const [admitOpen, setAdmitOpen] = useState(false);
+  const [admitOpen, setAdmitOpen] = useOpenFromUrl();
+  const [importOpen, setImportOpen] = useState(false);
   const [bulk, setBulk] = useState<StudentRow[] | null>(null);
   const [columns, setColumns] = useStoredState<ColumnVisibilityState>(`itscool.students.columns.${schoolId}`, DEFAULT_HIDDEN);
 
@@ -134,6 +137,12 @@ export function StudentsList() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {can("student.create") && (
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <FileUp className="h-4 w-4" aria-hidden />
+              Import
+            </Button>
+          )}
           {can("student.create") && (
             <Button onClick={() => setAdmitOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden />
@@ -303,6 +312,7 @@ export function StudentsList() {
           }}
         />
       )}
+      {importOpen && <ImportStudentsDialog open onOpenChange={setImportOpen} sections={(sections.data ?? []).filter((s) => s.academicYear.isCurrent)} />}
       {bulk && <BulkStatusDialog students={bulk} open onOpenChange={(o) => !o && setBulk(null)} onDone={() => setSelection({ key: "", value: {} })} />}
     </div>
   );

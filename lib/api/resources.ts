@@ -1,5 +1,10 @@
 import { api } from "./client";
 import type {
+  AbsenceRequest,
+  ExamRemarks,
+  TeacherPersonal,
+  NoticeReaders,
+  NoticeRole,
   Admission,
   AdmissionStage,
   Meta,
@@ -218,8 +223,9 @@ export const teachersApi = {
   }) => api.post<Teacher>("/teachers", body),
   update: (
     id: string,
-    body: { employeeId?: string | null; designation?: string | null; joinedAt?: string; isActive?: boolean }
+    body: { employeeId?: string | null; designation?: string | null; joinedAt?: string; isActive?: boolean } & Partial<TeacherPersonal>
   ) => api.patch<Teacher>(`/teachers/${id}`, body),
+  updateMe: (body: Partial<TeacherPersonal>) => api.patch<TeacherDetail>("/teachers/me", body),
 };
 
 export type StudentSort = "name" | "admissionNumber" | "createdAt";
@@ -239,6 +245,8 @@ export const studentsApi = {
   me: () => api.get<Student>("/students/me"),
   get: (id: string) => api.get<Student>(`/students/${id}`),
   create: (body: unknown) => api.post<Student>("/students", body),
+  /** CSV import: all rows or none; dryRun checks against the database without saving. */
+  importRows: (rows: unknown[], dryRun: boolean) => api.post<{ dryRun: boolean; imported: number; valid: number }>("/students/import", { rows, dryRun }),
   update: (id: string, body: unknown) => api.patch<Student>(`/students/${id}`, body),
   linkUser: (id: string, email: string) => api.post<Student>(`/students/${id}/link-user`, { email }),
   linkGuardian: (
@@ -324,6 +332,9 @@ export const attendanceApi = {
     api.get<SectionAttendanceReport>(`/attendance/reports/sections/${sectionId}`, { from, to }),
   studentReport: (studentId: string, from: string, to: string) =>
     api.get<StudentAttendanceReport>(`/attendance/reports/students/${studentId}`, { from, to }),
+  absenceRequests: (status?: AbsenceRequest["status"]) => api.get<AbsenceRequest[]>("/attendance/absence-requests", { status }),
+  requestAbsence: (body: { studentId: string; fromDate: string; toDate: string; reason: string }) => api.post<AbsenceRequest>("/attendance/absence-requests", body),
+  decideAbsence: (id: string, approve: boolean, note: string | null) => api.post<AbsenceRequest>(`/attendance/absence-requests/${id}/decision`, { approve, note }),
 };
 
 export const examsApi = {
@@ -350,6 +361,9 @@ export const examsApi = {
     subjectId: string,
     marks: { studentId: string; marks: number | null; remark?: string | null }[]
   ) => api.put<MarkSheet>(`/exams/${id}/subjects/${subjectId}/marks`, { marks }),
+  remarks: (id: string, sectionId: string) => api.get<ExamRemarks>(`/exams/${id}/remarks`, { sectionId }),
+  saveRemarks: (id: string, sectionId: string, remarks: { studentId: string; remark: string | null; conduct: string | null }[]) =>
+    api.put<{ saved: number }>(`/exams/${id}/remarks`, { sectionId, remarks }),
 };
 
 export const assignmentsApi = {
@@ -362,17 +376,23 @@ export const assignmentsApi = {
     instructions: string;
     dueAt: string;
     maxPoints?: number | null;
-  }) => api.post<Assignment>("/assignments", body),
+    alsoClassSubjectIds?: string[];
+  }) => api.post<Assignment & { sectionsAssigned?: number }>("/assignments", body),
   update: (
     id: string,
     body: { title?: string; instructions?: string; dueAt?: string; maxPoints?: number | null }
   ) => api.patch<Assignment>(`/assignments/${id}`, body),
   del: (id: string) => api.del(`/assignments/${id}`),
   submissions: (id: string) => api.get<SubmissionRow[]>(`/assignments/${id}/submissions`),
-  grade: (id: string, studentId: string, body: { points: number | null; feedback?: string | null }) =>
+  grade: (id: string, studentId: string, body: { points: number | null; feedback?: string | null; onPaper?: boolean }) =>
     api.put<Submission>(`/assignments/${id}/submissions/${studentId}/grade`, body),
+  markMissing: (id: string) => api.post<{ marked: number }>(`/assignments/${id}/submissions/missing`),
+  returnForChanges: (id: string, studentId: string, note: string | null) =>
+    api.post<Submission>(`/assignments/${id}/submissions/${studentId}/return`, { note }),
   uploadDocument: (id: string, file: File) => api.upload<StoredDocument>(`/assignments/${id}/documents`, file),
 };
+
+type GenerateInvoicesBody = { academicYearId: string; gradeIds: string[]; labels?: string[]; title: string; dueDate: string };
 
 export const financeApi = {
   listCategories: () => api.get<FeeCategory[]>("/finance/categories"),
@@ -389,6 +409,7 @@ export const financeApi = {
     feeCategoryId: string;
     label: string;
     amount: number;
+    ridersOnly?: boolean;
   }) => api.post<FeeStructure>("/finance/structures", body),
   updateStructure: (id: string, body: { label?: string; amount?: number }) =>
     api.patch<FeeStructure>(`/finance/structures/${id}`, body),
@@ -411,13 +432,9 @@ export const financeApi = {
     dueDate: string;
     items: { description: string; amount: number; feeCategoryId?: string | null }[];
   }) => api.post<InvoiceDetail>("/finance/invoices", body),
-  generateInvoices: (body: {
-    academicYearId: string;
-    gradeIds: string[];
-    labels?: string[];
-    title: string;
-    dueDate: string;
-  }) => api.post<{ created: number; skipped: number }>("/finance/invoices/generate", body),
+  generateInvoices: (body: GenerateInvoicesBody) => api.post<{ created: number; skipped: number }>("/finance/invoices/generate", body),
+  /** What generating would bill, without issuing anything. */
+  previewInvoices: (body: GenerateInvoicesBody) => api.post<{ students: number; total: number; skipped: number }>("/finance/invoices/generate/preview", body),
   addAdjustment: (id: string, body: { kind: string; amount: number; reason: string }) =>
     api.post<InvoiceDetail>(`/finance/invoices/${id}/adjustments`, body),
   sendReminders: (body: { invoiceIds?: string[]; studentIds?: string[] }) =>
@@ -466,6 +483,7 @@ export const commsApi = {
     title: string;
     body: string;
     audience: "SCHOOL" | "GRADE" | "SECTION";
+    roles?: NoticeRole[];
     gradeId?: string;
     sectionId?: string;
   }) => api.post<Announcement>("/announcements", body),
@@ -473,6 +491,7 @@ export const commsApi = {
     api.patch<Announcement>(`/announcements/${id}`, body),
   deleteAnnouncement: (id: string) => api.del(`/announcements/${id}`),
   markAnnouncementRead: (id: string) => api.post<void>(`/announcements/${id}/read`),
+  announcementReaders: (id: string) => api.get<NoticeReaders>(`/announcements/${id}/readers`),
 
   listAuditLogs: (query?: {
     page?: number;
@@ -570,6 +589,8 @@ export const messagesApi = {
   start: (body: { studentId: string; guardianId?: string; body: string }) => api.post<MessageThread>("/messages/threads", body),
   reply: (id: string, body: string) => api.post<MessageThread>(`/messages/threads/${id}/messages`, { body }),
   markRead: (id: string) => api.post<void>(`/messages/threads/${id}/read`),
+  /** The same message to every family in a class, each in its own conversation. */
+  broadcast: (sectionId: string, body: string) => api.post<{ sent: number; skipped: number }>("/messages/broadcast", { sectionId, body }),
 };
 
 export const templatesApi = {

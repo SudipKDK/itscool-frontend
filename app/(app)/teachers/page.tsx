@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Search, UserCheck } from "lucide-react";
 import { teachersApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useOpenFromUrl } from "@/lib/useOpenFromUrl";
 import { formatDate } from "@/lib/dates";
+import { teacherName } from "@/lib/format";
 import {
+  PageSkeleton,
   Badge,
   Button,
   Card,
@@ -39,7 +42,10 @@ import { RequirePermission } from "@/components/layout/RouteGuard";
 export default function TeachersPage() {
   return (
     <RequirePermission permission="teacher.list">
-      <TeachersContent />
+      {/* useSearchParams (?new=1 opens the add form) needs a Suspense boundary for the static shell */}
+      <Suspense fallback={<PageSkeleton />}>
+        <TeachersContent />
+      </Suspense>
     </RequirePermission>
   );
 }
@@ -50,7 +56,7 @@ function TeachersContent() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useOpenFromUrl();
 
   const teachers = useQuery({
     queryKey: ["teachers", schoolId, page, search, activeFilter],
@@ -139,8 +145,9 @@ function TeachersContent() {
                 <TableRow key={t.id}>
                   <TableCell className="font-medium">
                     <Link href={`/teachers/${t.id}`} className="text-foreground hover:text-primary hover:underline">
-                      {t.user.email}
+                      {teacherName(t)}
                     </Link>
+                    {teacherName(t) !== t.user.email && <span className="block text-xs font-normal text-muted-foreground">{t.user.email}</span>}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-secondary">{t.employeeId ?? "—"}</TableCell>
                   <TableCell className="text-secondary">{t.designation ?? "—"}</TableCell>

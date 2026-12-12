@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { api, financeApi, studentsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { toPaisa } from "@/lib/money";
+import { npr, toPaisa } from "@/lib/money";
+import { plural } from "@/lib/format";
 import {
   Button,
   Dialog,
@@ -205,6 +206,7 @@ export function CreateInvoiceDialog({
                 <div className="col-span-1 text-right">
                   {items.length > 1 && (
                     <Button
+                      aria-label="Remove line"
                       type="button"
                       size="icon-sm"
                       variant="ghost"
@@ -253,7 +255,9 @@ export function BulkGenerateDialog({
   const defaultYear = years.find((y) => y.isCurrent)?.id ?? years[0]?.id ?? "";
   const [academicYearId, setAcademicYearId] = useState(defaultYear);
   const [gradeIds, setGradeIds] = useState<string[]>(grades.map((g) => g.id));
-  const [labelsRaw, setLabelsRaw] = useState("");
+  const { schoolId } = useAuth();
+  // Unticked labels are left out; all ticked (the default) bills every line.
+  const [skippedLabels, setSkippedLabels] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState(() =>
     new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10),
@@ -264,20 +268,24 @@ export function BulkGenerateDialog({
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
     );
 
+  const structures = useQuery({ queryKey: ["fee-structures", schoolId, academicYearId], enabled: !!academicYearId, queryFn: () => financeApi.listStructures(academicYearId) });
+  const lines = (structures.data ?? []).filter((s) => gradeIds.includes(s.gradeId));
+  const allLabels = [...new Set(lines.map((s) => s.label))].sort();
+  const labels = allLabels.filter((l) => !skippedLabels.includes(l));
+  const body = { academicYearId, gradeIds, ...(labels.length < allLabels.length && { labels }), title, dueDate };
+
+  // Billing is checked first: the preview must match exactly what will be issued.
+  const [preview, setPreview] = useState<{ key: string; students: number; total: number; skipped: number } | null>(null);
+  const key = JSON.stringify(body);
+  const shown = preview?.key === key ? preview : null;
+  const check = useMutation({
+    mutationFn: () => financeApi.previewInvoices(body),
+    onSuccess: (p) => setPreview({ key, ...p }),
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const generate = useMutation({
-    mutationFn: () => {
-      const labels = labelsRaw
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      return financeApi.generateInvoices({
-        academicYearId,
-        gradeIds,
-        ...(labels.length > 0 && { labels }),
-        title,
-        dueDate,
-      });
-    },
+    mutationFn: () => financeApi.generateInvoices(body),
     onSuccess: (res) => {
       toast.success(
         `Created ${res.created} invoice(s), skipped ${res.skipped}`,
@@ -295,14 +303,15 @@ export function BulkGenerateDialog({
           <DialogTitle>Bulk generate invoices</DialogTitle>
           <DialogDescription>
             Bills all active students in the selected grades from the
-            year&apos;s fee structures. Re-running with the same title safely
-            skips already-billed students.
+            year&apos;s fee lines. Transport-only lines go to riders only.
+            Re-running with the same title skips students already billed.
           </DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            generate.mutate();
+            if (shown) generate.mutate();
+            else check.mutate();
           }}
           className="space-y-4"
         >
@@ -350,26 +359,42 @@ export function BulkGenerateDialog({
               />
             </FormField>
           </div>
-          <FormField
-            label="Filter fee labels (optional)"
-            hint="Comma-separated, e.g. Term 1 tuition. Leave blank to bill all lines."
-          >
-            <Input
-              value={labelsRaw}
-              onChange={(e) => setLabelsRaw(e.target.value)}
-              placeholder="All fee lines"
-            />
-          </FormField>
+          {allLabels.length > 0 && (
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-medium text-foreground">Fee lines to bill</legend>
+              <div className="flex flex-wrap gap-2">
+                {allLabels.map((l) => (
+                  <label key={l} className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={!skippedLabels.includes(l)}
+                      onChange={(e) => setSkippedLabels((prev) => (e.target.checked ? prev.filter((x) => x !== l) : [...prev, l]))}
+                      className="h-3.5 w-3.5 accent-primary"
+                    />
+                    {l}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {shown && (
+            <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm text-foreground">
+              {shown.students === 0
+                ? "Nobody to bill: every student here is already billed under this title."
+                : `This bills ${plural(shown.students, "student")} a total of ${npr(shown.total)}.`}
+              {shown.skipped > 0 && ` ${plural(shown.skipped, "student")} already billed or with no fee lines will be skipped.`}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={!gradeIds.length}
-              loading={generate.isPending}
+              disabled={!gradeIds.length || !labels.length || shown?.students === 0}
+              loading={generate.isPending || check.isPending}
             >
-              Generate invoices
+              {shown ? `Issue ${plural(shown.students, "invoice")}` : "Check billing"}
             </Button>
           </DialogFooter>
         </form>

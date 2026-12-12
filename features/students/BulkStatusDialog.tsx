@@ -29,7 +29,7 @@ export function BulkStatusDialog({ students, open, onOpenChange, onDone }: { stu
   const [status, setStatus] = useState<StudentStatus>("INACTIVE");
   const [running, setRunning] = useState(false);
   const changing = students.filter((s) => s.status !== status);
-  // Mirrors the backend: only these statuses close the student's active enrolment.
+  // Mirrors the backend: only these statuses close the student's active enrollment.
   const leavesActive = ENDS_ENROLMENT.includes(status) && changing.some((s) => s.enrollments.length > 0);
 
   const apply = async () => {
@@ -61,7 +61,7 @@ export function BulkStatusDialog({ students, open, onOpenChange, onDone }: { stu
             <NativeSelect value={status} onChange={(e) => setStatus(e.target.value as StudentStatus)} options={STUDENT_STATUSES.map((s) => ({ value: s, label: humanize(s) }))} />
           </FormField>
           {leavesActive && (
-            <AlertBanner tone="warning" title="This ends their current enrolment">
+            <AlertBanner tone="warning" title="This ends their current enrollment">
               {humanize(status)} students come off their section&apos;s roster and registers. Their records, marks and fees are kept.
             </AlertBanner>
           )}

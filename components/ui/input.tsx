@@ -3,6 +3,8 @@
 import * as React from "react";
 import * as LabelPrimitive from "@radix-ui/react-label";
 import { cn } from "@/lib/utils";
+import { getCalendar } from "@/lib/dates";
+import { formatBsDay } from "@/lib/bs";
 
 export const Label = React.forwardRef<
   React.ComponentRef<typeof LabelPrimitive.Root>,
@@ -16,20 +18,66 @@ export const Label = React.forwardRef<
 ));
 Label.displayName = "Label";
 
+const inputClass =
+  "flex h-9 w-full rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-ring aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-50";
+
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, type, ...props }, ref) => (
-    <input
-      ref={ref}
-      type={type}
-      className={cn(
-        "flex h-9 w-full rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-ring aria-[invalid=true]:border-danger disabled:cursor-not-allowed disabled:opacity-50",
-        className
-      )}
-      {...props}
-    />
-  )
+  ({ className, type, ...props }, ref) =>
+    type === "date" && getCalendar() === "BS" ? (
+      <DateInputWithBs ref={ref} className={className} {...props} />
+    ) : (
+      <input ref={ref} type={type} className={cn(inputClass, className)} {...props} />
+    )
 );
 Input.displayName = "Input";
+
+/**
+ * The browser's (AD) date picker showing the chosen day in Bikram Sambat inside the box, left of the picker icon;
+ * the value stays AD yyyy-MM-dd. Layout-neutral: hidden in narrow fields (toolbars show the BS date in their heading).
+ * shortcut: follows typing and picking, not programmatic changes like a form reset(); build a BS picker if that matters.
+ */
+const DateInputWithBs = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, onChange, ...props }, ref) => {
+  const [value, setValue] = React.useState("");
+  const [wide, setWide] = React.useState(false);
+  const attach = React.useCallback(
+    (el: HTMLInputElement | null) => {
+      const forward = (v: HTMLInputElement | null) => (typeof ref === "function" ? ref(v) : ref && (ref.current = v));
+      forward(el);
+      if (!el) return;
+      setValue(el.value); // react-hook-form fills its default in its ref, just above
+      // Measured, not a CSS container query: a container gets no intrinsic width and collapses in flex toolbars.
+      const ro = new ResizeObserver(() => setWide(el.offsetWidth >= 256));
+      ro.observe(el);
+      return () => {
+        ro.disconnect();
+        forward(null);
+      };
+    },
+    [ref]
+  );
+  const bs = value ? formatBsDay(new Date(`${value}T00:00:00`)) : "";
+  return (
+    <div className="relative">
+      <input
+        ref={attach}
+        type="date"
+        className={cn(inputClass, className)}
+        title={bs ? `${bs} BS` : undefined}
+        {...props}
+        onChange={(e) => {
+          setValue(e.target.value);
+          onChange?.(e);
+        }}
+      />
+      {bs && wide && (
+        <span aria-hidden className="pointer-events-none absolute right-10 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+          {bs} BS
+        </span>
+      )}
+    </div>
+  );
+});
+DateInputWithBs.displayName = "DateInputWithBs";
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
   ({ className, ...props }, ref) => (

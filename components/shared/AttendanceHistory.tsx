@@ -28,9 +28,11 @@ export function AttendanceHistoryPanel({ studentId }: { studentId: string }) {
   const [from, setFrom] = useState(() => daysAgoIso(30));
   const [to, setTo] = useState(() => todayIso());
 
+  const backwards = !!from && !!to && from > to;
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["student-attendance", schoolId, studentId, from, to],
     queryFn: () => attendanceApi.studentReport(studentId, from, to),
+    enabled: !!from && !!to && !backwards,
   });
 
   return (
@@ -38,16 +40,25 @@ export function AttendanceHistoryPanel({ studentId }: { studentId: string }) {
       <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center">
         <div>
           <CardTitle>Attendance history</CardTitle>
-          <p className="text-xs text-muted-foreground mt-0.5">Submitted daily registers in selected date range</p>
+          {/* The pickers are AD; this line follows the reader's calendar (AD or BS). */}
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {from && to && !backwards ? `${formatDate(from)} to ${formatDate(to)}` : "Choose a date range"}
+          </p>
         </div>
         <div className="flex items-center gap-2">
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-auto text-xs" />
-          <span className="text-xs text-muted-foreground">to</span>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 w-auto text-xs" />
+          <Input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="h-8 w-auto text-xs" />
+          <span className="text-xs text-muted-foreground" aria-hidden>
+            to
+          </span>
+          <Input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="h-8 w-auto text-xs" />
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        {isLoading ? (
+        {backwards ? (
+          <p role="alert" className="text-sm text-danger">
+            The start date is after the end date. Pick an earlier start date.
+          </p>
+        ) : isLoading ? (
           <div className="h-32 rounded-md bg-muted animate-pulse" />
         ) : error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />

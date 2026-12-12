@@ -1,7 +1,8 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Building2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { AlertBanner, Button, PageHeader } from "@/components/ui";
@@ -12,9 +13,15 @@ import { FamilyPortal } from "@/features/portal/FamilyPortal";
 
 export default function DashboardPage() {
   const { schoolId, currentSchool, superAdmin, rolesInSchool, can } = useAuth();
+  const router = useRouter();
+  // A platform admin with no school of their own starts in the Platform Console.
+  const toPlatform = !schoolId && superAdmin;
+  useEffect(() => {
+    if (toPlatform) router.replace("/platform");
+  }, [toPlatform, router]);
 
   if (!schoolId) {
-    return <NoSchoolOnboarding />;
+    return toPlatform ? null : <NoSchoolOnboarding />;
   }
 
   if (currentSchool?.suspended) {

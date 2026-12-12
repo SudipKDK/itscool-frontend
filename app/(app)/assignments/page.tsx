@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FolderKanban, Paperclip, Plus } from "lucide-react";
 import { academicApi, assignmentsApi, teachersApi } from "@/lib/api";
@@ -205,6 +205,22 @@ function CreateAssignmentDialog({
 
   const effectiveClassSubjectId =
     classSubjectId && subjects.some((s) => s.id === classSubjectId) ? classSubjectId : subjects[0]?.id ?? "";
+  const subjectId = subjects.find((s) => s.id === effectiveClassSubjectId)?.subject.id;
+
+  // The same homework for the class's other sections, where this subject is taught (by you, unless you manage homework).
+  const current = sections.find((s) => s.id === sectionId);
+  const siblings = sections.filter((s) => s.id !== sectionId && current && s.grade.id === current.grade.id && s.academicYear.id === current.academicYear.id);
+  const siblingDetails = useQueries({
+    queries: siblings.map((s) => ({ queryKey: ["section", schoolId, s.id], queryFn: () => academicApi.getSection(s.id) })),
+  });
+  const alsoOptions = siblingDetails.flatMap((q) => {
+    const cs = q.data?.classSubjects?.find((c) => c.subject.id === subjectId && (isManager || c.teacher?.user.id === me?.id));
+    return q.data && cs ? [{ classSubjectId: cs.id, label: `${q.data.grade.name} – ${q.data.name}` }] : [];
+  });
+  const [also, setAlso] = useState<string[]>([]);
+  const alsoIds = also.filter((id) => alsoOptions.some((o) => o.classSubjectId === id));
+  const [openedAt] = useState(() => Date.now());
+  const pastDue = !!dueAt && new Date(dueAt).getTime() <= openedAt;
 
   const create = useMutation({
     mutationFn: () =>
@@ -214,9 +230,10 @@ function CreateAssignmentDialog({
         instructions,
         dueAt: new Date(dueAt).toISOString(),
         maxPoints: maxPoints.trim() ? Number(maxPoints) : null,
+        ...(alsoIds.length && { alsoClassSubjectIds: alsoIds }),
       }),
-    onSuccess: () => {
-      toast.success("Assignment created & students notified");
+    onSuccess: (a) => {
+      toast.success(a.sectionsAssigned && a.sectionsAssigned > 1 ? `Set for ${a.sectionsAssigned} sections & students notified` : "Assignment created & students notified");
       onCreated();
       onClose();
     },
@@ -267,17 +284,43 @@ function CreateAssignmentDialog({
           </FormField>
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Due date & time" required>
-              <Input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} required />
+              <Input
+                type="datetime-local"
+                value={dueAt}
+                min={format(openedAt, "yyyy-MM-dd'T'HH:mm")}
+                onChange={(e) => setDueAt(e.target.value)}
+                aria-invalid={pastDue || undefined}
+                required
+              />
             </FormField>
             <FormField label="Max points (optional)" hint="Leave empty for feedback-only">
               <Input type="number" step="0.01" min={0.01} value={maxPoints} onChange={(e) => setMaxPoints(e.target.value)} />
             </FormField>
           </div>
+          {pastDue && <p className="-mt-2 text-xs text-danger">Pick a due date in the future.</p>}
+          {alsoOptions.length > 0 && (
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium text-foreground">Also set for</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {alsoOptions.map((o) => (
+                  <label key={o.classSubjectId} className="inline-flex items-center gap-2 text-sm text-secondary">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-primary"
+                      checked={alsoIds.includes(o.classSubjectId)}
+                      onChange={(e) => setAlso((cur) => (e.target.checked ? [...cur, o.classSubjectId] : cur.filter((x) => x !== o.classSubjectId)))}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!effectiveClassSubjectId} loading={create.isPending}>
+            <Button type="submit" disabled={!effectiveClassSubjectId || pastDue} loading={create.isPending}>
               Create assignment
             </Button>
           </DialogFooter>

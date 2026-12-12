@@ -21,6 +21,7 @@ export function ReportCard({
   subjects,
   result,
   bands,
+  teacherNote,
 }: {
   school: string;
   examName: string;
@@ -32,6 +33,8 @@ export function ReportCard({
   subjects: SectionResults["subjects"];
   result: StudentResult;
   bands: GradeBand[];
+  /** The class teacher's remark and conduct grade, if written. */
+  teacherNote?: { remark: string | null; conduct: string | null };
 }) {
   const overall = bandFor(result.percent, bands);
   return (
@@ -103,6 +106,17 @@ export function ReportCard({
         />
       </dl>
       {overall?.remark && <p className="mt-3 text-center text-sm text-secondary">{overall.remark}</p>}
+      {(teacherNote?.conduct || teacherNote?.remark) && (
+        <dl className="mt-5 space-y-3 text-sm">
+          {teacherNote.conduct && <Fact label="Conduct" value={teacherNote.conduct} />}
+          {teacherNote.remark && (
+            <div>
+              <dt className="text-xs text-muted-foreground">Class teacher&apos;s remark</dt>
+              <dd className="mt-0.5 whitespace-pre-wrap">{teacherNote.remark}</dd>
+            </div>
+          )}
+        </dl>
+      )}
 
       <footer className="mt-10 hidden grid-cols-3 gap-6 text-center text-xs text-secondary print:grid">
         {["Class teacher", "Principal", "Parent / guardian"].map((r) => (

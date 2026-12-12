@@ -16,7 +16,7 @@ const RESOURCE: Record<string, string> = {
   student: "Students",
   teacher: "Staff",
   guardian: "Guardians",
-  enrollment: "Enrolments",
+  enrollment: "Enrollments",
   attendance: "Attendance",
   grade: "Exams and marks",
   fee: "Fees",
@@ -29,6 +29,7 @@ const RESOURCE: Record<string, string> = {
   audit: "Audit log",
   document: "Documents",
   report: "Reports and exports",
+  admission: "Admissions",
 };
 const ACTION: Record<string, string> = { list: "see the list", read: "view", report: "school-wide reports", collect: "record payments", refund: "refund", publish: "publish", submit: "submit own work", manage: "manage anyone's", export: "export" };
 const ORDER = ["SCHOOL_ADMIN", "TEACHER", "STUDENT", "GUARDIAN"];

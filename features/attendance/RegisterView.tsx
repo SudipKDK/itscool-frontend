@@ -16,6 +16,10 @@ import { CorrectDialog } from "./CorrectDialog";
 import { ORDER, STATUS, statusForKey } from "./status";
 
 type Entry = { status: AttendanceStatus; remark: string };
+
+/** What a row starts as: what's saved, else Excused for an approved absence request, else present. */
+const initial = (st: { status: AttendanceStatus | null; remark: string | null; excuse?: string | null }): Entry =>
+  st.status ? { status: st.status, remark: st.remark ?? "" } : st.excuse ? { status: "EXCUSED", remark: `Family: ${st.excuse}`.slice(0, 200) } : { status: "PRESENT", remark: "" };
 type Student = Register["students"][number];
 
 const shiftDay = (iso: string, days: number) => {
@@ -36,7 +40,11 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
   // Unsaved marks survive a refresh or a dropped connection: kept in this browser until saved.
   const [draft, setDraft] = useStoredState<Record<string, Entry>>(`itscool.register.${schoolId}.${sectionId}.${date}`, {});
   const submitted = register.data?.status === "SUBMITTED";
-  const dirty = !submitted && Object.keys(draft).length > 0;
+  // Only the class teacher (or an admin) takes it, and not on Saturdays, holidays or (for teachers) long after.
+  const closedReason = register.data?.closedReason ?? null;
+  const canTake = (register.data?.canTake ?? true) && !closedReason;
+  const readOnly = submitted || !canTake;
+  const dirty = !readOnly && Object.keys(draft).length > 0;
 
   useEffect(() => {
     if (!dirty) return;
@@ -54,7 +62,7 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
         .sort((a, b) => Number(b.enrolled) - Number(a.enrolled) || (a.rollNumber ?? "\uffff").localeCompare(b.rollNumber ?? "\uffff", undefined, { numeric: true }) || a.lastName.localeCompare(b.lastName))
         .map((st) => ({
           ...st,
-          entry: draft[st.id] ?? { status: st.status ?? "PRESENT", remark: st.remark ?? "" },
+          entry: draft[st.id] ?? initial(st),
         })),
     [register.data, draft]
   );
@@ -66,7 +74,7 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
   }, [rows, submitted]);
 
   const mark = (st: Student, patch: Partial<Entry>) => {
-    const current = draft[st.id] ?? { status: st.status ?? "PRESENT", remark: st.remark ?? "" };
+    const current = draft[st.id] ?? initial(st);
     setDraft({ ...draft, [st.id]: { ...current, ...patch } });
   };
 
@@ -94,7 +102,7 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
 
   /** ↑/↓ move between students; P A L H E set the focused student's status. */
   const onKeyDown = (e: React.KeyboardEvent<HTMLOListElement>) => {
-    if (submitted || (e.target as HTMLElement).tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (readOnly || (e.target as HTMLElement).tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
     const rowsEls = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
     const index = rowsEls.findIndex((el) => el.contains(document.activeElement));
     if (index < 0) return;
@@ -176,7 +184,11 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
                 {section ? `${section.grade.name} – ${section.name}` : register.data?.section.name} · {formatDate(`${date}T00:00:00`, "EEE d MMM")}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {submitted
+                {closedReason && !submitted
+                  ? closedReason
+                  : !canTake && !submitted
+                  ? "Only this section's class teacher takes its register. You can see it here."
+                  : submitted
                   ? `Submitted ${register.data?.submittedAt ? formatDate(register.data.submittedAt, "HH:mm") : ""}. Changes now need a reason.`
                   : register.data?.status === "DRAFT"
                     ? "Draft saved. Not yet submitted."
@@ -196,7 +208,7 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
             </ul>
           </div>
 
-          {!submitted && (
+          {!readOnly && (
             <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/50 px-4 py-2 text-xs text-secondary">
               <button type="button" onClick={() => setShowKeys((v) => !v)} className="hidden items-center gap-1.5 rounded hover:text-foreground md:inline-flex" aria-expanded={showKeys}>
                 <Keyboard className="h-3.5 w-3.5" aria-hidden />
@@ -210,17 +222,20 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
               )}
             </div>
           )}
-          {showKeys && !submitted && (
+          {showKeys && !readOnly && (
             <p className="border-b border-border px-4 py-2 text-xs text-secondary animate-fade-in">
               <Kbd>↑</Kbd> <Kbd>↓</Kbd> move between students · <Kbd>P</Kbd> present · <Kbd>A</Kbd> absent · <Kbd>L</Kbd> late · <Kbd>H</Kbd> half day · <Kbd>E</Kbd> excused. Setting a status moves to the next student.
             </p>
           )}
 
+          {readOnly && !submitted && register.data?.status === "NOT_TAKEN" ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">No register has been taken for this day.</p>
+          ) : (
           <ol ref={listRef} onKeyDown={onKeyDown} className="divide-y divide-border" aria-label="Students">
             {rows.map((r) => {
               const name = `${r.firstName} ${r.lastName}`;
               const away = r.entry.status !== "PRESENT";
-              const editable = !submitted && r.enrolled;
+              const editable = !readOnly && r.enrolled;
               return (
                 <li key={r.id} data-row className={cn("px-4 py-3 transition-colors duration-100", r.entry.status === "ABSENT" && editable && "bg-danger-soft/40")}>
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
@@ -245,12 +260,12 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
                       )}
                     </div>
 
-                    {submitted ? (
+                    {readOnly ? (
                       <div className="flex items-center gap-2 pl-11 sm:pl-0">
                         <RegisterCell status={r.entry.status} />
                         <span className={cn("text-sm", STATUS[r.entry.status].text)}>{STATUS[r.entry.status].label}</span>
                         {r.entry.remark && <span className="truncate text-xs text-secondary">· {r.entry.remark}</span>}
-                        {can("attendance.update") && (
+                        {submitted && canTake && can("attendance.update") && (
                           <Button variant="ghost" size="icon-sm" onClick={() => setCorrecting(r)} aria-label={`Correct ${name}`}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
@@ -278,8 +293,9 @@ export function RegisterView({ sections, sectionId, date, onChange }: { sections
               );
             })}
           </ol>
+          )}
 
-          {!submitted && can("attendance.create") && (
+          {!readOnly && can("attendance.create") && (
             <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-end">
               {dirty && <p className="text-xs text-warning sm:mr-auto">Unsaved changes, kept on this device until you save.</p>}
               <Button variant="outline" onClick={() => save.mutate(false)} loading={save.isPending && save.variables === false}>

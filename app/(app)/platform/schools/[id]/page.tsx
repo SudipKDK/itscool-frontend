@@ -33,6 +33,7 @@ import {
 } from "@/components/ui";
 import { PlanPanel } from "@/features/platform/PlanPanel";
 import { RequirePermission } from "@/components/layout/RouteGuard";
+import { humanize } from "@/lib/utils";
 
 export default function PlatformSchoolDetailPage() {
   return (
@@ -119,7 +120,7 @@ function PlatformSchoolDetailContent() {
         title={
           <span className="flex items-center gap-2.5 flex-wrap">
             <span>{s.name}</span>
-            <Badge variant={statusBadgeVariant(s.status)}>{s.status}</Badge>
+            <Badge variant={statusBadgeVariant(s.status)}>{humanize(s.status)}</Badge>
           </span>
         }
         subtitle={`Created ${formatDate(s.createdAt)}${s.currentYear ? ` · Current year: ${s.currentYear}` : ""}`}
@@ -180,6 +181,7 @@ function PlatformSchoolDetailContent() {
                 <div key={a.id} className="flex items-center justify-between py-2.5 text-sm">
                   <span className="font-medium text-foreground">{a.email}</span>
                   <Button
+                    aria-label={`Remove ${a.email}`}
                     size="xs"
                     variant="ghost"
                     className="text-danger hover:bg-danger-soft"

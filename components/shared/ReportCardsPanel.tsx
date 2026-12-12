@@ -135,6 +135,22 @@ export function ReportCardsPanel({ studentId }: { studentId: string }) {
                 ))}
               </TableBody>
             </Table>
+            {(card.conduct || card.classTeacherRemark) && (
+              <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
+                {card.conduct && (
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">Conduct</dt>
+                    <dd className="font-medium text-foreground">{card.conduct}</dd>
+                  </div>
+                )}
+                {card.classTeacherRemark && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Class teacher&apos;s remark</dt>
+                    <dd className="mt-0.5 whitespace-pre-wrap text-foreground">{card.classTeacherRemark}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
           </CardContent>
         </Card>
       ))}

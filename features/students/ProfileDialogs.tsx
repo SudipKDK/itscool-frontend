@@ -18,6 +18,7 @@ import {
   Input,
   NativeSelect,
 } from "@/components/ui";
+import { humanize } from "@/lib/utils";
 
 export function EditStudentDialog({
   student,
@@ -34,6 +35,8 @@ export function EditStudentDialog({
   const [email, setEmail] = useState(student.email ?? "");
   const [gender, setGender] = useState<Gender | "">(student.gender ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(toInputDate(student.dateOfBirth));
+  const [today] = useState(() => toInputDate(new Date()));
+  const futureBirth = !!dateOfBirth && dateOfBirth > today;
   const [status, setStatus] = useState<StudentStatus>(student.status);
 
   const save = useMutation({
@@ -89,25 +92,25 @@ export function EditStudentDialog({
                 value={gender}
                 onChange={(e) => setGender(e.target.value as Gender | "")}
                 placeholder="Unspecified"
-                options={GENDERS.map((g) => ({ value: g, label: g }))}
+                options={GENDERS.map((g) => ({ value: g, label: humanize(g) }))}
               />
             </FormField>
-            <FormField label="Date of birth">
-              <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+            <FormField label="Date of birth" error={futureBirth ? "Date of birth can't be in the future" : undefined}>
+              <Input type="date" max={today} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
             </FormField>
           </div>
           <FormField label="Status">
             <NativeSelect
               value={status}
               onChange={(e) => setStatus(e.target.value as StudentStatus)}
-              options={STUDENT_STATUSES.map((s) => ({ value: s, label: s }))}
+              options={STUDENT_STATUSES.map((s) => ({ value: s, label: humanize(s) }))}
             />
           </FormField>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={save.isPending}>
+            <Button type="submit" disabled={futureBirth} loading={save.isPending}>
               Save changes
             </Button>
           </DialogFooter>

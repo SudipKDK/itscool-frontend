@@ -109,7 +109,21 @@ function SmallButtonLink({ href, children }: { href: string; children: React.Rea
 const REGISTER_LABEL = { SUBMITTED: "Submitted", DRAFT: "In progress", NOT_TAKEN: "Not taken" } as const;
 const REGISTER_ORDER = { NOT_TAKEN: 0, DRAFT: 1, SUBMITTED: 2 } as const;
 
-export function AttendanceTodayPanel({ query, canTake, className, title = "Registers today" }: { query: QueryLike & { data?: DailyRow[] }; canTake: boolean; className?: string; title?: string }) {
+export function AttendanceTodayPanel({
+  query,
+  canTake,
+  className,
+  title = "Registers today",
+  date,
+}: {
+  query: QueryLike & { data?: DailyRow[] };
+  canTake: boolean;
+  className?: string;
+  title?: string;
+  /** The day shown (omit for today); each section opens its register for that day. */
+  date?: string;
+}) {
+  const registerHref = (sectionId: string) => `/attendance?tab=register&section=${sectionId}${date ? `&date=${date}` : ""}`;
   const rows = [...(query.data ?? [])].sort((a, b) => REGISTER_ORDER[a.status] - REGISTER_ORDER[b.status] || a.section.localeCompare(b.section));
   const submitted = rows.filter((r) => r.status === "SUBMITTED").length;
 
@@ -133,7 +147,14 @@ export function AttendanceTodayPanel({ query, canTake, className, title = "Regis
                 return (
                   <li key={r.sectionId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3 sm:grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto]">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{r.section}</p>
+                      {canTake ? (
+                        <Link href={registerHref(r.sectionId)} className="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline">
+                          {r.section}
+                          <span className="sr-only">: open register</span>
+                        </Link>
+                      ) : (
+                        <p className="truncate text-sm font-medium text-foreground">{r.section}</p>
+                      )}
                       <p className={cn("text-xs tabular-nums", r.status === "DRAFT" ? "text-warning" : "text-muted-foreground")}>
                         {REGISTER_LABEL[r.status]}
                         {r.status !== "NOT_TAKEN" && absent > 0 && ` · ${formatNumber(absent)} absent`}
@@ -394,11 +415,12 @@ export type QuickAction = { href: string; label: string; icon: LucideIcon; allow
 
 export const QUICK_ACTIONS = (can: (p: string) => boolean): QuickAction[] => [
   { href: "/attendance", label: "Take attendance", icon: ClipboardCheck, allowed: can("attendance.create") },
-  { href: "/students", label: "Admit a student", icon: UserPlus, allowed: can("student.create") },
+  // ?new=1 opens the page's create form straight away.
+  { href: "/students?new=1", label: "Admit a student", icon: UserPlus, allowed: can("student.create") },
   { href: "/finance", label: "Record a payment", icon: Wallet, allowed: can("fee.collect") },
-  { href: "/announcements", label: "Post a notice", icon: Megaphone, allowed: can("announcement.create") },
-  { href: "/exams", label: "Create an exam", icon: FileCheck2, allowed: can("grade.publish") },
-  { href: "/teachers", label: "Add staff", icon: UserRoundPlus, allowed: can("teacher.create") },
+  { href: "/announcements?new=1", label: "Post a notice", icon: Megaphone, allowed: can("announcement.create") },
+  { href: "/exams?new=1", label: "Create an exam", icon: FileCheck2, allowed: can("grade.publish") },
+  { href: "/teachers?new=1", label: "Add staff", icon: UserRoundPlus, allowed: can("teacher.create") },
 ];
 
 export function QuickActionsPanel({ actions }: { actions: QuickAction[] }) {

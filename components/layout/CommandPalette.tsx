@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { Building2, GraduationCap, LogOut, Moon, Plus, Search, Sun } from "lucide-react";
-import { studentsApi } from "@/lib/api";
+import { Building2, GraduationCap, LogOut, Moon, Plus, Receipt, Search, Sun } from "lucide-react";
+import { financeApi, studentsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { NavGroup } from "./nav";
 
@@ -58,6 +58,13 @@ export function CommandPalette({
     queryFn: () => studentsApi.list({ search: term, pageSize: 6 }),
     enabled: open && canSearchStudents && term.length >= 2,
   });
+  // Invoice numbers have digits; names are already covered by the student results.
+  const canSearchInvoices = !!schoolId && can("fee.list") && /\d/.test(term);
+  const invoices = useQuery({
+    queryKey: ["palette-invoices", schoolId, term],
+    queryFn: () => financeApi.listInvoices({ search: term, pageSize: 5 }),
+    enabled: open && canSearchInvoices && term.length >= 2,
+  });
 
   const run = (fn: () => void) => {
     onOpenChange(false);
@@ -82,14 +89,18 @@ export function CommandPalette({
         <Command.Input
           value={search}
           onValueChange={setSearch}
-          placeholder={canSearchStudents ? "Search pages, actions, students…" : "Search pages and actions…"}
+          placeholder={canSearchStudents ? "Search pages, students, guardian phones, invoices…" : "Search pages and actions…"}
           className="h-12 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-none"
         />
         <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-2xs text-muted-foreground sm:inline">Esc</kbd>
       </div>
       <Command.List className="max-h-96 overflow-y-auto p-2">
         <Command.Empty className="px-3 py-8 text-center text-sm text-muted-foreground">
-          {students.isFetching ? "Searching…" : "No results. Try a page name or a student's name."}
+          {students.isFetching || invoices.isFetching
+            ? "Searching…"
+            : canSearchStudents
+              ? "No results. Try a page name, a student's name or admission number, a guardian's phone, or an invoice number."
+              : "No results. Try a page name, like Homework or Results."}
         </Command.Empty>
 
         {canSearchStudents && term.length >= 2 && (students.data?.data.length ?? 0) > 0 && (
@@ -106,6 +117,25 @@ export function CommandPalette({
                   {s.firstName} {s.lastName}
                 </span>
                 {s.admissionNumber && <span className="ml-auto font-mono text-2xs text-muted-foreground">{s.admissionNumber}</span>}
+              </Command.Item>
+            ))}
+          </Command.Group>
+        )}
+
+        {canSearchInvoices && term.length >= 2 && (invoices.data?.data.length ?? 0) > 0 && (
+          <Command.Group heading="Invoices" className={groupClass}>
+            {invoices.data!.data.map((inv) => (
+              <Command.Item
+                key={inv.id}
+                value={`invoice ${inv.number} ${inv.student.name} ${inv.id}`}
+                onSelect={() => run(() => router.push(`/finance/invoices/${inv.id}`))}
+                className={itemClass}
+              >
+                <Receipt className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="truncate">
+                  {inv.student.name} · {inv.title}
+                </span>
+                <span className="ml-auto font-mono text-2xs text-muted-foreground">{inv.number}</span>
               </Command.Item>
             ))}
           </Command.Group>

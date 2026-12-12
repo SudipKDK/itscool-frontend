@@ -62,6 +62,14 @@ function AssignmentDetailContent() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [gradeTarget, setGradeTarget] = useState<SubmissionRow | null>(null);
+  const markMissing = useMutation({
+    mutationFn: () => assignmentsApi.markMissing(id),
+    onSuccess: (r) => {
+      toast.success(r.marked ? `${r.marked} ${r.marked === 1 ? "student" : "students"} marked as not handed in` : "Everyone has handed something in");
+      void qc.invalidateQueries({ queryKey: ["assignment-submissions", schoolId, id] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
 
   const del = useMutation({
     mutationFn: () => assignmentsApi.del(id),
@@ -130,6 +138,11 @@ function AssignmentDetailContent() {
       <Card>
         <CardHeader>
           <CardTitle>Submissions ({submissions.data?.length ?? 0})</CardTitle>
+          {canUpdate && (submissions.data ?? []).some((r) => r.enrolled && r.missing && !r.submission) && (
+            <Button size="sm" variant="outline" onClick={() => markMissing.mutate()} loading={markMissing.isPending}>
+              Mark the rest as not handed in{a.maxPoints !== null ? " (0 pts)" : ""}
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {submissions.isLoading ? (
@@ -158,9 +171,10 @@ function AssignmentDetailContent() {
                           </Badge>
                         ) : (
                           <>
-                            <Badge variant={sub.gradedAt ? "success" : "info"}>
-                              {sub.gradedAt ? "Graded" : "Submitted"}
+                            <Badge variant={sub.kind === "MISSING" ? "danger" : sub.gradedAt ? "success" : "info"}>
+                              {sub.kind === "MISSING" ? "Not handed in" : sub.gradedAt ? "Graded" : "Submitted"}
                             </Badge>
+                            {sub.kind === "PAPER" && <Badge variant="neutral">On paper</Badge>}
                             {sub.late && <Badge variant="warning">Late</Badge>}
                             {sub.gradedAt && sub.points !== null && a.maxPoints !== null && (
                               <span className="text-xs font-medium text-foreground tabular-nums">
@@ -176,9 +190,14 @@ function AssignmentDetailContent() {
                           {sub.gradedAt ? "Regrade" : "Grade"}
                         </Button>
                       )}
+                      {!sub && row.enrolled && canUpdate && (
+                        <Button size="xs" variant="outline" onClick={() => setGradeTarget(row)}>
+                          Record paper hand-in
+                        </Button>
+                      )}
                     </div>
 
-                    {sub && (
+                    {sub && (sub.body || sub.link || sub.documents.length > 0 || sub.feedback) && (
                       <div className="rounded-lg border border-border bg-canvas p-3 space-y-2">
                         <div className="text-2xs text-muted-foreground">Submitted {formatDateTime(sub.submittedAt)}</div>
                         <p className="text-xs text-secondary whitespace-pre-wrap">{sub.body}</p>
@@ -220,9 +239,17 @@ function AssignmentDetailContent() {
 
       {gradeTarget && (
         <GradeSubmissionDialog
+          key={gradeTarget.student.id}
           assignmentId={a.id}
           maxPoints={a.maxPoints}
           row={gradeTarget}
+          // The next hand-in still to grade, after this one in roll order.
+          next={(() => {
+            const rows = submissions.data ?? [];
+            const at = rows.findIndex((r) => r.student.id === gradeTarget.student.id);
+            return [...rows.slice(at + 1), ...rows.slice(0, at)].find((r) => r.submission && !r.submission.gradedAt) ?? null;
+          })()}
+          onNext={setGradeTarget}
           onClose={() => setGradeTarget(null)}
           onGraded={() => qc.invalidateQueries({ queryKey: ["assignment-submissions", schoolId, id] })}
         />
@@ -316,15 +343,33 @@ function GradeSubmissionDialog({
   assignmentId,
   maxPoints,
   row,
+  next,
+  onNext,
   onClose,
   onGraded,
 }: {
   assignmentId: string;
   maxPoints: number | null;
   row: SubmissionRow;
+  next: SubmissionRow | null;
+  onNext: (row: SubmissionRow) => void;
   onClose: () => void;
   onGraded: () => void;
 }) {
+  const [andNext, setAndNext] = useState(false);
+  const done = () => {
+    onGraded();
+    if (andNext && next) onNext(next);
+    else onClose();
+  };
+  const sendBack = useMutation({
+    mutationFn: () => assignmentsApi.returnForChanges(assignmentId, row.student.id, feedback.trim() || null),
+    onSuccess: () => {
+      toast.success("Returned for changes. The student has been told.");
+      done();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
   const [points, setPoints] = useState(row.submission?.points !== null && row.submission?.points !== undefined ? String(row.submission.points) : "");
   const [feedback, setFeedback] = useState(row.submission?.feedback ?? "");
 
@@ -333,11 +378,11 @@ function GradeSubmissionDialog({
       assignmentsApi.grade(assignmentId, row.student.id, {
         points: maxPoints !== null && points.trim() !== "" ? Number(points) : null,
         feedback: feedback.trim() || null,
+        ...(!row.submission && { onPaper: true }),
       }),
     onSuccess: () => {
       toast.success("Submission graded");
-      onGraded();
-      onClose();
+      done();
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -346,11 +391,31 @@ function GradeSubmissionDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle>Grade · {row.student.name}</DialogTitle>
+          <DialogTitle>
+            {row.submission ? "Grade" : "Paper hand-in"} · {row.student.name}
+          </DialogTitle>
           <DialogDescription>
-            Grading locks the student&apos;s submission and sends an in-app notification.
+            {row.submission
+              ? "Grading locks the student's submission and sends an in-app notification. To ask for changes instead, write what to fix and return it."
+              : "Record work handed in on paper, with its grade. The student is notified."}
           </DialogDescription>
         </DialogHeader>
+        {row.submission && row.submission.kind !== "PAPER" && row.submission.kind !== "MISSING" && (
+          <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-border bg-canvas p-3">
+            <div className="text-2xs text-muted-foreground">
+              Submitted {formatDateTime(row.submission.submittedAt)}
+              {row.submission.late && " · late"}
+            </div>
+            <p className="whitespace-pre-wrap text-xs text-secondary">{row.submission.body}</p>
+            {row.submission.link && (
+              <a href={row.submission.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                <ExternalLink className="h-3 w-3" />
+                {row.submission.link}
+              </a>
+            )}
+            <DocumentChips docs={row.submission.documents} />
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -366,11 +431,22 @@ function GradeSubmissionDialog({
           <FormField label="Feedback">
             <Textarea rows={4} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Constructive feedback…" />
           </FormField>
+          {next && (
+            <label className="flex items-center gap-2 text-sm text-secondary">
+              <input type="checkbox" className="h-4 w-4 accent-primary" checked={andNext} onChange={(e) => setAndNext(e.target.checked)} />
+              Then open the next hand-in ({next.student.name})
+            </label>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={grade.isPending}>
+            {row.submission && (
+              <Button type="button" variant="outline" onClick={() => sendBack.mutate()} loading={sendBack.isPending} disabled={!feedback.trim() || grade.isPending}>
+                {row.submission.kind === "MISSING" ? "Let them hand it in late" : "Return for changes"}
+              </Button>
+            )}
+            <Button type="submit" loading={grade.isPending} disabled={sendBack.isPending}>
               Save grade
             </Button>
           </DialogFooter>

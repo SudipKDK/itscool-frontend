@@ -42,6 +42,15 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+// One session restore per page load: StrictMode runs the mount effect twice in development.
+let restoring: Promise<Me | null> | null = null;
+const restoreSession = () =>
+  (restoring ??= refreshSession()
+    .then((ok) => (ok ? authApi.me() : null))
+    .finally(() => {
+      restoring = null;
+    }));
+
 function readStoredSchool(): string | null {
   try {
     return localStorage.getItem(SCHOOL_KEY);
@@ -89,8 +98,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         toast.error("This school's account is suspended.");
       }
     });
-    refreshSession().then((ok) => (ok ? reload().catch(clear) : clear()));
-  }, [clear, reload]);
+    restoreSession().then((profile) => (profile ? applyMe(profile) : clear()), clear);
+  }, [clear, applyMe]);
 
   const value = useMemo<AuthState>(() => {
     const grants = me?.roles.filter((r) => r.schoolId === schoolId) ?? [];
